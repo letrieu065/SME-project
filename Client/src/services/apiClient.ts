@@ -1,12 +1,12 @@
-import type { ApiErrorPayload } from '../types/common';
+import type { ApiErrorPayload, ServerFieldError } from '../types/common';
 
 const RAW_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 export const API_BASE_URL: string =
   typeof RAW_BASE_URL === 'string' && RAW_BASE_URL.trim().length > 0
     ? RAW_BASE_URL.trim().replace(/\/+$/, '')
-    : 'http://localhost:8080/api/v1';
+    : 'http://localhost:5000/api/v1';
 
-export const isMockMode: boolean = (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false';
+export const isMockMode: boolean = import.meta.env.VITE_USE_MOCK === 'true';
 
 export const AUTH_TOKEN_STORAGE_KEY = 'ptit_hrm_access_token';
 export const AUTH_USER_STORAGE_KEY = 'ptit_hrm_auth_user';
@@ -41,6 +41,54 @@ function getStoredToken(): string | null {
   }
 }
 
+function handleUnauthorizedSession(path: string): void {
+  if (path.startsWith('/auth/login') || path.startsWith('/auth/reset-password')) {
+    return;
+  }
+  try {
+    localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    localStorage.removeItem(AUTH_USER_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+  if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+    window.location.assign('/login');
+  }
+}
+
+function mapErrorsToDetails(errors?: ServerFieldError[]): Record<string, string> | undefined {
+  if (!Array.isArray(errors) || errors.length === 0) return undefined;
+  const mapped: Record<string, string> = {};
+  for (const item of errors) {
+    if (item && typeof item.field === 'string' && typeof item.message === 'string') {
+      mapped[item.field] = item.message;
+    }
+  }
+  return Object.keys(mapped).length > 0 ? mapped : undefined;
+}
+
+async function parseErrorResponse(response: Response): Promise<ApiErrorPayload> {
+  let payload: ApiErrorPayload = {
+    message: `Lỗi kết nối máy chủ (HTTP ${response.status})`,
+  };
+  try {
+    const parsed = (await response.json()) as Partial<ApiErrorPayload>;
+    if (parsed && typeof parsed.message === 'string') {
+      const details = parsed.details ?? mapErrorsToDetails(parsed.errors);
+      const firstFieldMsg =
+        Array.isArray(parsed.errors) && parsed.errors.length > 0 ? parsed.errors[0].message : undefined;
+      payload = {
+        message: firstFieldMsg && parsed.message === 'Dữ liệu đầu vào không hợp lệ.' ? firstFieldMsg : parsed.message,
+        code: parsed.errorCode ?? parsed.code,
+        details,
+      };
+    }
+  } catch {
+    // Keep default HTTP error message when response body is not JSON
+  }
+  return payload;
+}
+
 async function request<TResponse, TBody = undefined>(
   options: RequestOptions<TBody>,
 ): Promise<TResponse> {
@@ -48,10 +96,11 @@ async function request<TResponse, TBody = undefined>(
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const url = `${API_BASE_URL}${normalizedPath}`;
 
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   const token = getStoredToken();
   const mergedHeaders: Record<string, string> = {
     Accept: 'application/json',
-    ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...(!isFormData && body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...headers,
   };
@@ -59,26 +108,15 @@ async function request<TResponse, TBody = undefined>(
   const response = await fetch(url, {
     method,
     headers: mergedHeaders,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body !== undefined ? (isFormData ? (body as unknown as BodyInit) : JSON.stringify(body)) : undefined,
     signal,
   });
 
   if (!response.ok) {
-    let payload: ApiErrorPayload = {
-      message: `Lỗi kết nối máy chủ (HTTP ${response.status})`,
-    };
-    try {
-      const parsed = (await response.json()) as Partial<ApiErrorPayload>;
-      if (parsed && typeof parsed.message === 'string') {
-        payload = {
-          message: parsed.message,
-          code: parsed.code,
-          details: parsed.details,
-        };
-      }
-    } catch {
-      // Keep default HTTP error message when response body is not JSON
+    if (response.status === 401) {
+      handleUnauthorizedSession(normalizedPath);
     }
+    const payload = await parseErrorResponse(response);
     throw new ApiClientError(payload.message, response.status, payload.code, payload.details);
   }
 
@@ -104,6 +142,37 @@ export const apiClient = {
   },
   delete<TResponse>(path: string, signal?: AbortSignal): Promise<TResponse> {
     return request<TResponse>({ method: 'DELETE', path, signal });
+  },
+  async downloadBlob(path: string, fallbackFilename: string): Promise<void> {
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    const url = `${API_BASE_URL}${normalizedPath}`;
+    const token = getStoredToken();
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (!response.ok) {
+      if (response.status === 401) {
+        handleUnauthorizedSession(normalizedPath);
+      }
+      const payload = await parseErrorResponse(response);
+      throw new ApiClientError(payload.message, response.status, payload.code, payload.details);
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const match = disposition.match(/filename="?([^";]+)"?/i);
+    const filename = match?.[1] ? decodeURIComponent(match[1]) : fallbackFilename;
+
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(blobUrl);
   },
 };
 

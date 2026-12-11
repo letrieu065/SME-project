@@ -12,6 +12,12 @@ import type {
   ReviewRequestPayload,
 } from '../types/request';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
+import { employeeService } from './employeeService';
+import {
+  mapServerRequestToRecord,
+  requestService,
+  type ServerRequestResponse,
+} from './requestService';
 
 export interface DepartmentRequestsResponse {
   department: string;
@@ -83,15 +89,19 @@ export const managerService = {
       );
     }
 
-    const searchParams = new URLSearchParams();
-    if (params?.status) searchParams.set('status', params.status);
-    if (params?.department) searchParams.set('department', params.department);
-    const query = searchParams.toString();
+    const res = await apiClient.get<ApiResponse<ServerRequestResponse[]>>('/requests/pending');
+    const mapped = (res.data ?? []).map((item) => mapServerRequestToRecord(item));
+    const statusFilter = params?.status ?? 'pending';
+    const items =
+      statusFilter === 'all'
+        ? mapped
+        : mapped.filter((item) => item.status === statusFilter);
 
-    const res = await apiClient.get<ApiResponse<DepartmentRequestsResponse>>(
-      `/manager/requests${query ? `?${query}` : ''}`,
-    );
-    return res.data;
+    return {
+      department: params?.department?.trim() || mapped[0]?.department || 'Phòng ban',
+      items,
+      stats: computeRequestStats(mapped),
+    };
   },
 
   async reviewDepartmentRequest(payload: ReviewRequestPayload): Promise<RequestRecord> {
@@ -125,7 +135,7 @@ export const managerService = {
             id: 'tl-2',
             label: isApproved ? 'Đã duyệt' : 'Đã từ chối',
             detail: isApproved
-              ? `Trưởng phòng đã phê duyệt · ${today}${noteText ? ` (${noteText})` : ''}`
+              ? `Trưởng phòng đã phê duyệt · ${today}`
               : `Trưởng phòng từ chối · ${today} · Lý do: ${noteText ?? ''}`,
             tone: isApproved ? 'approved' : 'rejected',
           },
@@ -138,14 +148,7 @@ export const managerService = {
       return mockDelay(updated, 280);
     }
 
-    const res = await apiClient.post<
-      ApiResponse<RequestRecord>,
-      { decision: 'approved' | 'rejected'; note?: string }
-    >(`/manager/requests/${encodeURIComponent(payload.requestId)}/review`, {
-      decision: payload.decision,
-      note: payload.note,
-    });
-    return res.data;
+    return requestService.reviewRequest(payload);
   },
 
   async getDepartmentEmployees(params?: {
@@ -158,35 +161,31 @@ export const managerService = {
         (emp) => emp.department === departmentName,
       );
       const search = (params?.search ?? '').trim().toLowerCase();
-      const filtered = search
-        ? scoped.filter(
+      const items = !search
+        ? scoped
+        : scoped.filter(
             (emp) =>
               emp.fullName.toLowerCase().includes(search) ||
-              emp.code.toLowerCase().includes(search) ||
-              emp.jobTitle.toLowerCase().includes(search) ||
-              emp.email.toLowerCase().includes(search) ||
-              emp.phone.toLowerCase().includes(search),
-          )
-        : scoped;
+              emp.code.toLowerCase().includes(search),
+          );
 
       return mockDelay(
         {
           department: departmentName,
-          items: filtered,
+          items,
           stats: computeEmployeeStats(scoped),
         },
         240,
       );
     }
 
-    const searchParams = new URLSearchParams();
-    if (params?.search) searchParams.set('search', params.search);
-    if (params?.department) searchParams.set('department', params.department);
-    const query = searchParams.toString();
-
-    const res = await apiClient.get<ApiResponse<DepartmentEmployeesResponse>>(
-      `/manager/employees${query ? `?${query}` : ''}`,
-    );
-    return res.data;
+    const result = await employeeService.getEmployees({
+      search: params?.search,
+    });
+    return {
+      department: params?.department?.trim() || result.items[0]?.department || 'Phòng ban',
+      items: result.items,
+      stats: result.stats,
+    };
   },
 };

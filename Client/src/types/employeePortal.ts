@@ -21,6 +21,7 @@ export interface TodayPersonalShift {
 export interface GpsCheckPayload {
   latitude: number;
   longitude: number;
+  accuracy?: number;
   locationLabel: string;
   simulateError?: boolean;
 }

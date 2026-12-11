@@ -1,6 +1,6 @@
 export type EmployeeStatus = 'active' | 'on_leave' | 'inactive';
 
-export type EmployeeRole = 'Quản lý' | 'Nhân sự' | 'Nhân viên';
+export type EmployeeRole = 'Quản lý' | 'Nhân sự' | 'Nhân viên' | 'Giám đốc' | 'Admin';
 
 export type EmployeeGender = 'Nam' | 'Nữ' | 'Khác';
 
@@ -25,6 +25,7 @@ export interface EmployeeRecord {
   phone: string;
   email: string;
   role: EmployeeRole;
+  maPB?: string;
   department: string;
   jobTitle: string;
   joinDate: string;
@@ -34,6 +35,7 @@ export interface EmployeeRecord {
   gender: EmployeeGender;
   address: string;
   citizenId: string;
+  dependentsCount?: number;
   remainingLeaveDays: number;
   contracts: EmployeeContractSummary[];
 }
@@ -61,8 +63,14 @@ export interface CreateEmployeePayload {
   role: EmployeeRole;
   password: string;
   department: string;
+  maPB?: string;
   jobTitle: string;
   joinDate: string;
+  citizenId?: string;
+  address?: string;
+  gender?: EmployeeGender;
+  dateOfBirth?: string;
+  dependentsCount?: number;
 }
 
 export interface UpdateEmployeePayload {

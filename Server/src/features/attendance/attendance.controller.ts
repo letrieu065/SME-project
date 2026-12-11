@@ -72,7 +72,6 @@ export const checkOut = async (req: AuthenticatedRequest, res: Response, next: N
   } catch (error) {
     next(error);
   }
-  throw new Error('Method not implemented.');
 };
 
 export const getTodayAttendance = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
@@ -92,7 +91,6 @@ export const getTodayAttendance = async (req: AuthenticatedRequest, res: Respons
   } catch (error) {
     next(error);
   }
-  throw new Error('Method not implemented.');
 };
 
 export const getMyTimesheet = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {

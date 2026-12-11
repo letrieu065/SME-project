@@ -55,6 +55,7 @@ export interface RequestFilterParams {
 export interface CreateRequestPayload {
   type: RequestType;
   leaveType?: string;
+  buoiNghi?: 'CA_NGAY' | 'BUOI_SANG' | 'BUOI_CHIEU';
   startDate: string;
   endDate?: string;
   startTime?: string;
@@ -62,6 +63,7 @@ export interface CreateRequestPayload {
   customTitle?: string;
   reason: string;
   attachmentName?: string;
+  attachmentFile?: File;
 }
 
 export interface ReviewRequestPayload {

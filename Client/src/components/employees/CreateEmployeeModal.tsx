@@ -5,7 +5,7 @@ import {
   JOB_TITLE_OPTIONS,
   ROLE_OPTIONS,
 } from '../../data/employeesMock';
-import type { CreateEmployeePayload, EmployeeRole } from '../../types/employee';
+import type { CreateEmployeePayload, EmployeeGender, EmployeeRole } from '../../types/employee';
 import { Modal } from '../common/Modal';
 
 interface CreateEmployeeModalProps {
@@ -29,6 +29,11 @@ export function CreateEmployeeModal({
   const [department, setDepartment] = useState<string>('');
   const [jobTitle, setJobTitle] = useState<string>('Nhân viên');
   const [joinDate, setJoinDate] = useState<string>('');
+  const [citizenId, setCitizenId] = useState<string>('');
+  const [dateOfBirth, setDateOfBirth] = useState<string>('');
+  const [gender, setGender] = useState<EmployeeGender>('Nam');
+  const [address, setAddress] = useState<string>('');
+  const [dependentsCount, setDependentsCount] = useState<string>('0');
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -45,6 +50,11 @@ export function CreateEmployeeModal({
       setDepartment('');
       setJobTitle('Nhân viên');
       setJoinDate('');
+      setCitizenId('');
+      setDateOfBirth('');
+      setGender('Nam');
+      setAddress('');
+      setDependentsCount('0');
       setErrorMessage('');
       setIsSubmitting(false);
     }
@@ -68,6 +78,18 @@ export function CreateEmployeeModal({
     }
     if (!phone.trim()) {
       setErrorMessage('Vui lòng nhập số điện thoại.');
+      return;
+    }
+    if (!/^\d{12}$/.test(citizenId.trim())) {
+      setErrorMessage('CCCD phải gồm đúng 12 chữ số.');
+      return;
+    }
+    if (!dateOfBirth.trim()) {
+      setErrorMessage('Vui lòng nhập ngày sinh.');
+      return;
+    }
+    if (!address.trim()) {
+      setErrorMessage('Vui lòng nhập địa chỉ.');
       return;
     }
     if (!role) {
@@ -95,6 +117,11 @@ export function CreateEmployeeModal({
         department: department || 'Nhân sự',
         jobTitle: jobTitle || 'Nhân viên',
         joinDate: joinDate.trim() || new Date().toLocaleDateString('vi-VN'),
+        citizenId: citizenId.trim(),
+        dateOfBirth: dateOfBirth.trim(),
+        gender,
+        address: address.trim(),
+        dependentsCount: Math.max(0, Number.parseInt(dependentsCount, 10) || 0),
       });
       onClose();
     } catch (error) {
@@ -348,6 +375,100 @@ export function CreateEmployeeModal({
               className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] placeholder:text-[#8590a4] focus:border-[#49a5c1] focus:outline-none"
             />
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="emp-cccd"
+              className="mb-1.5 block text-[13px] font-semibold text-[#243447]"
+            >
+              Số CCCD (12 số) <span className="text-[#dc5252]">*</span>
+            </label>
+            <input
+              id="emp-cccd"
+              type="text"
+              value={citizenId}
+              onChange={(e) => setCitizenId(e.target.value)}
+              placeholder="079098001234"
+              maxLength={12}
+              className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] placeholder:text-[#8590a4] focus:border-[#49a5c1] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="emp-dob"
+              className="mb-1.5 block text-[13px] font-semibold text-[#243447]"
+            >
+              Ngày sinh <span className="text-[#dc5252]">*</span>
+            </label>
+            <input
+              id="emp-dob"
+              type="date"
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] focus:border-[#49a5c1] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="emp-gender"
+              className="mb-1.5 block text-[13px] font-semibold text-[#243447]"
+            >
+              Giới tính <span className="text-[#dc5252]">*</span>
+            </label>
+            <div className="relative">
+              <select
+                id="emp-gender"
+                value={gender}
+                onChange={(e) => setGender(e.target.value as EmployeeGender)}
+                className="h-[42px] w-full cursor-pointer appearance-none rounded-[8px] border border-[#dce3ea] bg-white pr-9 pl-3.5 text-[14px] text-[#243447] focus:border-[#49a5c1] focus:outline-none"
+              >
+                <option value="Nam">Nam</option>
+                <option value="Nữ">Nữ</option>
+                <option value="Khác">Khác</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#526478]" />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="emp-dependents"
+              className="mb-1.5 block text-[13px] font-semibold text-[#243447]"
+            >
+              Số người phụ thuộc
+            </label>
+            <input
+              id="emp-dependents"
+              type="number"
+              min={0}
+              value={dependentsCount}
+              onChange={(e) => setDependentsCount(e.target.value)}
+              className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] focus:border-[#49a5c1] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="emp-address"
+            className="mb-1.5 block text-[13px] font-semibold text-[#243447]"
+          >
+            Địa chỉ <span className="text-[#dc5252]">*</span>
+          </label>
+          <input
+            id="emp-address"
+            type="text"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder="Nhập địa chỉ thường trú / liên hệ"
+            className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] placeholder:text-[#8590a4] focus:border-[#49a5c1] focus:outline-none"
+          />
         </div>
 
         {errorMessage ? (

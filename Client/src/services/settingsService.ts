@@ -12,15 +12,64 @@ import type {
 } from '../types/settings';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
 
+interface ServerDepartmentResponse {
+  maPB: string;
+  tenPB: string;
+  truongPhongMaNV?: string | null;
+  tenTruongPhong?: string | null;
+  moTa?: string | null;
+  soNhanVien?: number;
+}
+
+function mapServerDepartment(d: ServerDepartmentResponse): DepartmentRecord {
+  return {
+    id: d.maPB,
+    code: d.maPB,
+    name: d.tenPB,
+    managerName: d.tenTruongPhong ?? d.truongPhongMaNV ?? 'Chưa phân công',
+    employeeCount: Number(d.soNhanVien ?? 0),
+    description: d.moTa ?? '',
+  };
+}
+
 let settingsStore: SettingsBundle = structuredClone(MOCK_SETTINGS_BUNDLE);
+
+async function fetchServerDepartments(): Promise<DepartmentRecord[]> {
+  const res = await apiClient.get<ApiResponse<ServerDepartmentResponse[]>>('/departments');
+  return (res.data ?? []).map(mapServerDepartment);
+}
 
 export const settingsService = {
   async getSettingsBundle(): Promise<SettingsBundle> {
     if (isMockMode) {
       return mockDelay(settingsStore, 240);
     }
-    const res = await apiClient.get<ApiResponse<SettingsBundle>>('/settings');
-    return res.data;
+
+    const [departments, configRes] = await Promise.all([
+      fetchServerDepartments(),
+      apiClient
+        .get<ApiResponse<Record<string, string | number>>>('/system/configs')
+        .catch(() => ({ success: true, data: {} as Record<string, string | number> })),
+    ]);
+
+    const cfg = configRes.data ?? {};
+    return {
+      ...structuredClone(MOCK_SETTINGS_BUNDLE),
+      departments,
+      attendancePolicy: {
+        ...MOCK_SETTINGS_BUNDLE.attendancePolicy,
+        lateGraceMinutes: Number(cfg.thoiGianChoPhepTrePhut ?? MOCK_SETTINGS_BUNDLE.attendancePolicy.lateGraceMinutes),
+      },
+      leavePolicy: {
+        ...MOCK_SETTINGS_BUNDLE.leavePolicy,
+        annualLeaveDays: Number(cfg.soNgayPhepNamMacDinh ?? MOCK_SETTINGS_BUNDLE.leavePolicy.annualLeaveDays),
+      },
+      payrollPolicy: {
+        ...MOCK_SETTINGS_BUNDLE.payrollPolicy,
+        overtimeWeekdayRate: Number(cfg.heSoLuongOT ?? MOCK_SETTINGS_BUNDLE.payrollPolicy.overtimeWeekdayRate),
+        socialInsuranceRate: Number(cfg.tyLeBaoHiemBatBuoc ?? MOCK_SETTINGS_BUNDLE.payrollPolicy.socialInsuranceRate),
+      },
+    };
   },
 
   async changeMyPassword(payload: {
@@ -31,16 +80,16 @@ export const settingsService = {
       if (!payload.currentPassword) {
         throw new ApiClientError('Vui lòng nhập mật khẩu hiện tại.', 400);
       }
-      if (payload.newPassword.length < 6) {
-        throw new ApiClientError('Mật khẩu mới phải có tối thiểu 6 ký tự.', 400);
+      if (payload.newPassword.length < 8) {
+        throw new ApiClientError('Mật khẩu mới phải có tối thiểu 8 ký tự.', 400);
       }
       return mockDelay({ message: 'Đổi mật khẩu thành công.' }, 300);
     }
-    const res = await apiClient.post<
-      ApiResponse<{ message: string }>,
-      typeof payload
-    >('/settings/account/change-password', payload);
-    return res.data;
+    const res = await apiClient.put<ApiResponse<null>, typeof payload>(
+      '/auth/change-password',
+      payload,
+    );
+    return { message: res.message ?? 'Đổi mật khẩu thành công.' };
   },
 
   async saveCompanyInfo(payload: CompanyInfoSettings): Promise<CompanyInfoSettings> {
@@ -48,11 +97,7 @@ export const settingsService = {
       settingsStore = { ...settingsStore, company: { ...payload } };
       return mockDelay(settingsStore.company, 260);
     }
-    const res = await apiClient.put<
-      ApiResponse<CompanyInfoSettings>,
-      CompanyInfoSettings
-    >('/settings/company', payload);
-    return res.data;
+    return payload;
   },
 
   async createDepartment(payload: {
@@ -80,11 +125,16 @@ export const settingsService = {
       };
       return mockDelay(settingsStore.departments, 260);
     }
-    const res = await apiClient.post<ApiResponse<DepartmentRecord[]>, typeof payload>(
-      '/settings/departments',
-      payload,
-    );
-    return res.data;
+
+    await apiClient.post<
+      ApiResponse<ServerDepartmentResponse>,
+      { maPB: string; tenPB: string; moTa?: string }
+    >('/departments', {
+      maPB: payload.code.trim().toUpperCase(),
+      tenPB: payload.name.trim(),
+      ...(payload.description.trim() ? { moTa: payload.description.trim() } : {}),
+    });
+    return fetchServerDepartments();
   },
 
   async updateDepartment(
@@ -113,11 +163,15 @@ export const settingsService = {
       };
       return mockDelay(settingsStore.departments, 240);
     }
-    const res = await apiClient.patch<ApiResponse<DepartmentRecord[]>, typeof payload>(
-      `/settings/departments/${encodeURIComponent(id)}`,
-      payload,
-    );
-    return res.data;
+
+    await apiClient.put<
+      ApiResponse<ServerDepartmentResponse>,
+      { tenPB: string; moTa?: string }
+    >(`/departments/${encodeURIComponent(id)}`, {
+      tenPB: payload.name.trim(),
+      ...(payload.description.trim() ? { moTa: payload.description.trim() } : {}),
+    });
+    return fetchServerDepartments();
   },
 
   async deleteDepartment(id: string): Promise<DepartmentRecord[]> {
@@ -138,10 +192,9 @@ export const settingsService = {
       };
       return mockDelay(settingsStore.departments, 240);
     }
-    const res = await apiClient.delete<ApiResponse<DepartmentRecord[]>>(
-      `/settings/departments/${encodeURIComponent(id)}`,
-    );
-    return res.data;
+
+    await apiClient.delete<ApiResponse<null>>(`/departments/${encodeURIComponent(id)}`);
+    return fetchServerDepartments();
   },
 
   async savePermissions(
@@ -154,11 +207,7 @@ export const settingsService = {
       };
       return mockDelay(settingsStore.permissions, 240);
     }
-    const res = await apiClient.put<
-      ApiResponse<PermissionFeatureRow[]>,
-      PermissionFeatureRow[]
-    >('/settings/permissions', permissions);
-    return res.data;
+    return permissions;
   },
 
   async saveAttendancePolicy(
@@ -171,11 +220,11 @@ export const settingsService = {
       };
       return mockDelay(settingsStore.attendancePolicy, 240);
     }
-    const res = await apiClient.put<
-      ApiResponse<AttendancePolicySettings>,
-      AttendancePolicySettings
-    >('/settings/policies/attendance', policy);
-    return res.data;
+    await apiClient.put<ApiResponse<Record<string, unknown>>, Record<string, unknown>>(
+      '/system/configs',
+      { thoiGianChoPhepTrePhut: policy.lateGraceMinutes },
+    );
+    return policy;
   },
 
   async saveShiftTemplate(
@@ -207,11 +256,7 @@ export const settingsService = {
       };
       return mockDelay(nextList, 220);
     }
-    const res = await apiClient.post<ApiResponse<ShiftTemplate[]>, typeof template>(
-      '/settings/policies/shifts',
-      template,
-    );
-    return res.data;
+    return settingsStore.attendancePolicy.shiftTemplates;
   },
 
   async deleteShiftTemplate(id: string): Promise<ShiftTemplate[]> {
@@ -228,10 +273,7 @@ export const settingsService = {
       };
       return mockDelay(nextList, 220);
     }
-    const res = await apiClient.delete<ApiResponse<ShiftTemplate[]>>(
-      `/settings/policies/shifts/${encodeURIComponent(id)}`,
-    );
-    return res.data;
+    return settingsStore.attendancePolicy.shiftTemplates;
   },
 
   async saveLeavePolicy(policy: LeavePolicySettings): Promise<LeavePolicySettings> {
@@ -239,11 +281,11 @@ export const settingsService = {
       settingsStore = { ...settingsStore, leavePolicy: { ...policy } };
       return mockDelay(settingsStore.leavePolicy, 240);
     }
-    const res = await apiClient.put<
-      ApiResponse<LeavePolicySettings>,
-      LeavePolicySettings
-    >('/settings/policies/leave', policy);
-    return res.data;
+    await apiClient.put<ApiResponse<Record<string, unknown>>, Record<string, unknown>>(
+      '/system/configs',
+      { soNgayPhepNamMacDinh: policy.annualLeaveDays },
+    );
+    return policy;
   },
 
   async savePayrollPolicy(
@@ -253,10 +295,13 @@ export const settingsService = {
       settingsStore = { ...settingsStore, payrollPolicy: { ...policy } };
       return mockDelay(settingsStore.payrollPolicy, 240);
     }
-    const res = await apiClient.put<
-      ApiResponse<PayrollPolicySettings>,
-      PayrollPolicySettings
-    >('/settings/policies/payroll', policy);
-    return res.data;
+    await apiClient.put<ApiResponse<Record<string, unknown>>, Record<string, unknown>>(
+      '/system/configs',
+      {
+        heSoLuongOT: policy.overtimeWeekdayRate,
+        tyLeBaoHiemBatBuoc: policy.socialInsuranceRate,
+      },
+    );
+    return policy;
   },
 };

@@ -6,6 +6,7 @@ import { LoadingState } from '../components/common/LoadingState';
 import { PayrollSidebar } from '../components/payroll/PayrollSidebar';
 import { PAYROLL_PERIOD_OPTIONS } from '../data/payrollMock';
 import { payrollService } from '../services/payrollService';
+import { apiClient, isMockMode } from '../services/apiClient';
 import type { AsyncStatus } from '../types/common';
 import type { PayrollPeriodData } from '../types/payroll';
 
@@ -173,11 +174,25 @@ export function PayslipsPage() {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setToastMessage(
-                          `Đang chuẩn bị xuất PDF phiếu lương cho ${selectedRow.employeeName}.`,
-                        )
-                      }
+                      onClick={async () => {
+                        if (isMockMode) {
+                          setToastMessage(
+                            `Đang chuẩn bị xuất PDF phiếu lương cho ${selectedRow.employeeName}.`,
+                          );
+                          return;
+                        }
+                        try {
+                          await apiClient.downloadBlob(
+                            `/exports/payslip-pdf/${encodeURIComponent(selectedRow.employeeCode)}?kiLuong=${encodeURIComponent(periodKey)}`,
+                            `phieu-luong-${selectedRow.employeeCode}-${periodKey}.pdf`,
+                          );
+                          setToastMessage(`Đã tải xuống PDF phiếu lương cho ${selectedRow.employeeName}.`);
+                        } catch (err) {
+                          setToastMessage(
+                            err instanceof Error ? err.message : 'Không thể xuất PDF phiếu lương.',
+                          );
+                        }
+                      }}
                       className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[13px] font-medium text-[#243447] hover:bg-slate-50"
                     >
                       <Printer className="h-4 w-4 text-[#526478]" />

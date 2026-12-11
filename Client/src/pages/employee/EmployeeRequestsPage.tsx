@@ -41,6 +41,7 @@ export function EmployeeRequestsPage({ mode }: EmployeeRequestsPageProps) {
   const [customTitle, setCustomTitle] = useState<string>('');
   const [reason, setReason] = useState<string>('');
   const [attachmentName, setAttachmentName] = useState<string>('');
+  const [attachmentFile, setAttachmentFile] = useState<File | undefined>(undefined);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [formError, setFormError] = useState<string>('');
   const [sentRequest, setSentRequest] = useState<RequestRecord | null>(null);
@@ -75,12 +76,14 @@ export function EmployeeRequestsPage({ mode }: EmployeeRequestsPageProps) {
       setCustomTitle('');
       setReason('');
       setAttachmentName('');
+      setAttachmentFile(undefined);
     }
   }, [mode, loadRequests]);
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     setAttachmentName(file ? file.name : '');
+    setAttachmentFile(file);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -127,6 +130,7 @@ export function EmployeeRequestsPage({ mode }: EmployeeRequestsPageProps) {
         customTitle: reqType === 'other' ? customTitle.trim() : undefined,
         reason: reason.trim(),
         attachmentName: attachmentName || undefined,
+        attachmentFile,
       });
       setSentRequest(created);
     } catch (error) {

@@ -1,5 +1,6 @@
 import { AlertCircle, CheckCircle2, Loader2, MapPin } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { isMockMode } from '../../services/apiClient';
 import type { GpsCheckPayload, TodayPersonalShift } from '../../types/employeePortal';
 import { Modal } from '../common/Modal';
 
@@ -19,9 +20,10 @@ export function GpsCheckModal({
   onConfirm,
 }: GpsCheckModalProps) {
   const [gpsStatus, setGpsStatus] = useState<'checking' | 'ready' | 'error'>('checking');
-  const [coords, setCoords] = useState<{ lat: number; lng: number }>({
+  const [coords, setCoords] = useState<{ lat: number; lng: number; accuracy: number }>({
     lat: 20.9805,
     lng: 105.7874,
+    accuracy: 15,
   });
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -34,20 +36,32 @@ export function GpsCheckModal({
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           setCoords({
-            lat: Number(pos.coords.latitude.toFixed(4)),
-            lng: Number(pos.coords.longitude.toFixed(4)),
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+            accuracy: Math.round(pos.coords.accuracy || 15),
           });
           setGpsStatus('ready');
         },
-        () => {
-          // Fallback to simulated valid office coordinates in local preview unless user tests GPS error
-          setCoords({ lat: 20.9805, lng: 105.7874 });
-          setGpsStatus('ready');
+        (err) => {
+          if (isMockMode) {
+            setCoords({ lat: 20.9805, lng: 105.7874, accuracy: 15 });
+            setGpsStatus('ready');
+          } else {
+            setGpsStatus('error');
+            setErrorMessage(
+              err.code === err.PERMISSION_DENIED
+                ? 'Bạn đã từ chối quyền truy cập vị trí. Vui lòng bật quyền vị trí trên trình duyệt và thử lại.'
+                : 'Không thể xác định vị trí GPS. Vui lòng kiểm tra kết nối mạng/GPS và thử lại.',
+            );
+          }
         },
-        { timeout: 2500 },
+        { enableHighAccuracy: true, timeout: 8000 },
       );
-    } else {
+    } else if (isMockMode) {
       setGpsStatus('ready');
+    } else {
+      setGpsStatus('error');
+      setErrorMessage('Trình duyệt không hỗ trợ định vị GPS.');
     }
   };
 
@@ -65,6 +79,7 @@ export function GpsCheckModal({
       await onConfirm({
         latitude: coords.lat,
         longitude: coords.lng,
+        accuracy: coords.accuracy,
         locationLabel: shift.locationName,
       });
       onClose();
@@ -113,14 +128,18 @@ export function GpsCheckModal({
       maxWidthClass="max-w-[520px]"
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={handleSimulateGpsError}
-            disabled={isSubmitting}
-            className="h-9 cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-3 text-[12px] font-medium text-[#526478] hover:bg-slate-50"
-          >
-            Không xác định được vị trí
-          </button>
+          {isMockMode ? (
+            <button
+              type="button"
+              onClick={handleSimulateGpsError}
+              disabled={isSubmitting}
+              className="h-9 cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-3 text-[12px] font-medium text-[#526478] hover:bg-slate-50"
+            >
+              Không xác định được vị trí
+            </button>
+          ) : (
+            <span />
+          )}
 
           <div className="flex items-center gap-2.5">
             <button
@@ -157,7 +176,7 @@ export function GpsCheckModal({
       <div className="flex flex-col gap-4 pb-3 text-[14px]">
         <div className="rounded-[10px] bg-[#f5f7fa] p-4">
           <p className="text-[16px] font-bold text-[#243447]">
-            {shift.shiftName} · 08/12/2026
+            {shift.shiftName} · {shift.dateLabel || new Date().toLocaleDateString('vi-VN')}
           </p>
           <div className="mt-3 space-y-2">
             <div className="flex justify-between">

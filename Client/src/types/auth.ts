@@ -1,13 +1,13 @@
-export type PortalRole = 'EMPLOYEE' | 'MANAGER' | 'HR' | 'DIRECTOR';
+export type PortalRole = 'EMPLOYEE' | 'MANAGER' | 'HR' | 'DIRECTOR' | 'ADMIN';
 
 export type WorkspaceMode = 'personal' | 'management';
 
 export function hasManagementAccess(role: PortalRole): boolean {
-  return role === 'MANAGER' || role === 'HR' || role === 'DIRECTOR';
+  return role === 'MANAGER' || role === 'HR' || role === 'DIRECTOR' || role === 'ADMIN';
 }
 
 export function hasHrPortalAccess(role: PortalRole): boolean {
-  return role === 'HR' || role === 'DIRECTOR';
+  return role === 'HR' || role === 'DIRECTOR' || role === 'ADMIN';
 }
 
 export function getManagementHomeRoute(role: PortalRole): string {
@@ -31,8 +31,11 @@ export interface AuthUser {
   roleLabel: string;
   organization: string;
   portalRole: PortalRole;
+  roles?: PortalRole[];
   employeeCode?: string;
+  maPB?: string;
   department?: string;
+  soPhepNamConLai?: number;
   avatarUrl?: string;
 }
 

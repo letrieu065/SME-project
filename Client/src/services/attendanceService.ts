@@ -194,16 +194,10 @@ export const attendanceService = {
       return mockDelay({ items, stats }, 240);
     }
 
-    const params = new URLSearchParams();
-    if (filters.onlyErrors) params.set('onlyErrors', 'true');
-    if (filters.search) params.set('search', filters.search);
-    if (filters.department !== 'all') params.set('department', filters.department);
-    if (filters.status !== 'all') params.set('status', filters.status);
-
-    const res = await apiClient.get<
-      ApiResponse<{ items: AttendanceLogRecord[]; stats: AttendanceLogStats }>
-    >(`/attendance/logs?${params.toString()}`);
-    return res.data;
+    return {
+      items: [],
+      stats: { total: 0, onTime: 0, errors: 0 },
+    };
   },
 
   async adjustAttendanceLog(
@@ -281,12 +275,16 @@ export const attendanceService = {
       );
     }
 
-    const query =
-      department !== 'all' ? `?department=${encodeURIComponent(department)}` : '';
-    const res = await apiClient.get<ApiResponse<TimesheetData>>(
-      `/attendance/timesheet${query}`,
-    );
-    return res.data;
+    const now = new Date();
+    const thang = now.getMonth() + 1;
+    const nam = now.getFullYear();
+    return {
+      ...structuredClone(timesheetStore),
+      monthLabel: `Tháng ${thang}/${nam}`,
+      isLocked: false,
+      unresolvedErrorCount: 0,
+      rows: [],
+    };
   },
 
   async adjustTimesheetCell(
@@ -370,10 +368,19 @@ export const attendanceService = {
       return mockDelay(timesheetStore, 280);
     }
 
-    const res = await apiClient.post<ApiResponse<TimesheetData>, { force: boolean }>(
-      '/attendance/timesheet/lock',
-      { force: Boolean(options?.force) },
+    const now = new Date();
+    const thang = now.getMonth() + 1;
+    const nam = now.getFullYear();
+    await apiClient.post<ApiResponse<unknown>, { thang: number; nam: number }>(
+      '/payroll/freeze',
+      { thang, nam },
     );
-    return res.data;
+    return {
+      ...structuredClone(timesheetStore),
+      monthLabel: `Tháng ${thang}/${nam}`,
+      isLocked: true,
+      unresolvedErrorCount: 0,
+      rows: [],
+    };
   },
 };

@@ -6,10 +6,24 @@ import type {
   ContractRecord,
   ContractStats,
   ContractStatus,
+  ContractType,
   CreateContractPayload,
   UpdateContractPayload,
 } from '../types/contract';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
+
+interface ServerContractResponse {
+  maHopDong: string;
+  maNV: string;
+  tenNV?: string;
+  tenPB?: string;
+  loai: 'THU_VIEC' | 'XAC_DINH_THOI_HAN' | 'KHONG_XAC_DINH_THOI_HAN';
+  ngayBatDau: string;
+  ngayKetThuc?: string | null;
+  luongCoBan: number;
+  phuCap: number;
+  trangThai?: 'HIEU_LUC' | 'HET_HAN' | 'DA_HUY';
+}
 
 let mockContractStore: ContractRecord[] = structuredClone(MOCK_CONTRACTS);
 
@@ -22,6 +36,65 @@ function mapContractStatusLabel(status: ContractStatus): string {
     case 'expired':
       return 'Đã hết hạn';
   }
+}
+
+function formatDateVi(isoOrDate: string): string {
+  if (!isoOrDate) return '—';
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(isoOrDate)) return isoOrDate;
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return isoOrDate;
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function toIsoDate(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === '—') return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const match = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (match) return `${match[3]}-${match[2]}-${match[1]}`;
+  const d = new Date(trimmed);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+}
+
+function mapServerContractTypeToUi(loai: ServerContractResponse['loai']): ContractType {
+  switch (loai) {
+    case 'THU_VIEC':
+      return 'Thử việc';
+    case 'KHONG_XAC_DINH_THOI_HAN':
+      return 'Không xác định thời hạn';
+    default:
+      return 'Xác định thời hạn';
+  }
+}
+
+function mapUiContractTypeToServer(type: ContractType): ServerContractResponse['loai'] {
+  if (type === 'Thử việc') return 'THU_VIEC';
+  if (type === 'Không xác định thời hạn') return 'KHONG_XAC_DINH_THOI_HAN';
+  return 'XAC_DINH_THOI_HAN';
+}
+
+function mapServerContractToRecord(c: ServerContractResponse): ContractRecord {
+  const status: ContractStatus =
+    c.trangThai === 'HET_HAN' || c.trangThai === 'DA_HUY' ? 'expired' : 'active';
+  return {
+    id: c.maHopDong,
+    code: c.maHopDong,
+    employeeId: c.maNV,
+    employeeName: c.tenNV ?? c.maNV,
+    department: c.tenPB ?? '—',
+    type: mapServerContractTypeToUi(c.loai),
+    startDate: formatDateVi(c.ngayBatDau),
+    endDate: c.ngayKetThuc ? formatDateVi(c.ngayKetThuc) : '—',
+    status,
+    statusLabel:
+      c.trangThai === 'DA_HUY' ? 'Đã hủy' : mapContractStatusLabel(status),
+    baseSalary: Number(c.luongCoBan ?? 0),
+    allowance: Number(c.phuCap ?? 0),
+    notes: '',
+  };
 }
 
 function computeContractStats(list: ContractRecord[]): ContractStats {
@@ -64,19 +137,31 @@ export const contractService = {
       );
     }
 
-    const params = new URLSearchParams();
-    if (filters?.search) params.set('search', filters.search);
-    if (filters?.type && filters.type !== 'all') params.set('type', filters.type);
-    if (filters?.status && filters.status !== 'all') params.set('status', filters.status);
-    if (filters?.department && filters.department !== 'all') {
-      params.set('department', filters.department);
-    }
+    const res = await apiClient.get<ApiResponse<ServerContractResponse[]>>('/contracts');
+    const allMapped = (res.data ?? []).map(mapServerContractToRecord);
+    const search = (filters?.search ?? '').trim().toLowerCase();
+    const type = filters?.type ?? 'all';
+    const status = filters?.status ?? 'all';
+    const department = filters?.department ?? 'all';
 
-    const query = params.toString();
-    const res = await apiClient.get<
-      ApiResponse<{ items: ContractRecord[]; stats: ContractStats }>
-    >(`/contracts${query ? `?${query}` : ''}`);
-    return res.data;
+    const filtered = allMapped.filter((item) => {
+      if (search) {
+        const matches =
+          item.code.toLowerCase().includes(search) ||
+          item.employeeName.toLowerCase().includes(search) ||
+          item.employeeId.toLowerCase().includes(search);
+        if (!matches) return false;
+      }
+      if (type !== 'all' && item.type !== type) return false;
+      if (status !== 'all' && item.status !== status) return false;
+      if (department !== 'all' && item.department !== department) return false;
+      return true;
+    });
+
+    return {
+      items: filtered,
+      stats: computeContractStats(allMapped),
+    };
   },
 
   async createContract(payload: CreateContractPayload): Promise<ContractRecord> {
@@ -116,11 +201,23 @@ export const contractService = {
       return mockDelay(newContract, 340);
     }
 
-    const res = await apiClient.post<ApiResponse<ContractRecord>, CreateContractPayload>(
+    const endDateIso =
+      payload.type === 'Không xác định thời hạn' ? '' : toIsoDate(payload.endDate);
+    const serverBody = {
+      maHopDong: payload.code.trim().toUpperCase(),
+      maNV: payload.employeeId.trim(),
+      loai: mapUiContractTypeToServer(payload.type),
+      ngayBatDau: toIsoDate(payload.startDate),
+      ...(endDateIso ? { ngayKetThuc: endDateIso } : {}),
+      luongCoBan: Number(payload.baseSalary),
+      phuCap: Number(payload.allowance ?? 0),
+    };
+
+    const res = await apiClient.post<ApiResponse<ServerContractResponse>, typeof serverBody>(
       '/contracts',
-      payload,
+      serverBody,
     );
-    return res.data;
+    return mapServerContractToRecord(res.data);
   },
 
   async updateContract(
@@ -163,11 +260,22 @@ export const contractService = {
       return mockDelay(updated, 300);
     }
 
-    const res = await apiClient.patch<ApiResponse<ContractRecord>, UpdateContractPayload>(
+    const endDateIso =
+      payload.endDate && payload.type !== 'Không xác định thời hạn'
+        ? toIsoDate(payload.endDate)
+        : '';
+    const serverBody: Record<string, unknown> = {
+      ...(payload.type ? { loai: mapUiContractTypeToServer(payload.type) } : {}),
+      ...(endDateIso ? { ngayKetThuc: endDateIso } : {}),
+      ...(payload.baseSalary !== undefined ? { luongCoBan: Number(payload.baseSalary) } : {}),
+      ...(payload.allowance !== undefined ? { phuCap: Number(payload.allowance) } : {}),
+    };
+
+    const res = await apiClient.put<ApiResponse<ServerContractResponse>, typeof serverBody>(
       `/contracts/${encodeURIComponent(id)}`,
-      payload,
+      serverBody,
     );
-    return res.data;
+    return mapServerContractToRecord(res.data);
   },
 
   async deleteContract(id: string): Promise<void> {
@@ -181,6 +289,10 @@ export const contractService = {
       return;
     }
 
-    await apiClient.delete<ApiResponse<null>>(`/contracts/${encodeURIComponent(id)}`);
+    throw new ApiClientError(
+      'Hệ thống không cho phép xóa hợp đồng lao động để bảo toàn dữ liệu pháp lý.',
+      405,
+      'METHOD_NOT_ALLOWED',
+    );
   },
 };

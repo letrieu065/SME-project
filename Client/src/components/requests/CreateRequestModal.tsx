@@ -24,6 +24,7 @@ export function CreateRequestModal({
   const [customTitle, setCustomTitle] = useState<string>('');
   const [reason, setReason] = useState<string>('');
   const [attachmentName, setAttachmentName] = useState<string>('');
+  const [attachmentFile, setAttachmentFile] = useState<File | undefined>(undefined);
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -40,6 +41,7 @@ export function CreateRequestModal({
       setCustomTitle('');
       setReason('');
       setAttachmentName('');
+      setAttachmentFile(undefined);
       setErrorMessage('');
       setIsSubmitting(false);
     }
@@ -48,6 +50,7 @@ export function CreateRequestModal({
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     setAttachmentName(file ? file.name : '');
+    setAttachmentFile(file);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -96,6 +99,7 @@ export function CreateRequestModal({
         customTitle: type === 'other' ? customTitle.trim() : undefined,
         reason: reason.trim(),
         attachmentName: attachmentName || undefined,
+        attachmentFile,
       });
       onClose();
     } catch (error) {

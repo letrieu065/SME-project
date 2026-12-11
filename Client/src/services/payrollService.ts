@@ -65,6 +65,26 @@ function recomputeEmployeeRow(row: PayrollEmployeeRow): PayrollEmployeeRow {
   };
 }
 
+function parsePeriodKey(periodKey: string): { thang: number; nam: number; monthLabel: string } {
+  const [yearStr, monthStr] = periodKey.split('-');
+  const nam = Number.parseInt(yearStr ?? '', 10) || new Date().getFullYear();
+  const thang = Number.parseInt(monthStr ?? '', 10) || new Date().getMonth() + 1;
+  return { thang, nam, monthLabel: `Tháng ${thang}/${nam}` };
+}
+
+interface ServerAuditPreviewResponse {
+  tongSoNhanVien: number;
+  soBanGhiHopLe: number;
+  soBanGhiLoi: number;
+  danhSachCanhBao: Array<{
+    maNV: string;
+    ten: string;
+    ngay: string;
+    loi: string;
+    trangThai: string;
+  }>;
+}
+
 export const payrollService = {
   async getPayrollPeriod(
     periodKey: string,
@@ -92,16 +112,25 @@ export const payrollService = {
       return mockDelay({ ...period, rows }, 260);
     }
 
-    const params = new URLSearchParams();
-    if (filters?.department && filters.department !== 'all') {
-      params.set('department', filters.department);
-    }
-    if (filters?.search) params.set('search', filters.search);
-    const query = params.toString();
-    const res = await apiClient.get<ApiResponse<PayrollPeriodData>>(
-      `/payroll/periods/${encodeURIComponent(periodKey)}${query ? `?${query}` : ''}`,
-    );
-    return res.data;
+    const { monthLabel, nam } = parsePeriodKey(periodKey);
+    const base = payrollStore[periodKey] ?? {
+      periodKey,
+      monthLabel,
+      year: nam,
+      status: 'uncalculated' as const,
+      statusLabel: 'Chưa tính lương',
+      statusNote: 'Sẵn sàng đối soát công và tính lương từ Backend.',
+      warningCount: 0,
+      warningMessage: '',
+      rows: [],
+    };
+    return {
+      ...structuredClone(base),
+      periodKey,
+      monthLabel,
+      year: nam,
+      rows: [],
+    };
   },
 
   async calculatePayroll(periodKey: string): Promise<PayrollPeriodData> {
@@ -127,11 +156,30 @@ export const payrollService = {
       return mockDelay(updated, 380);
     }
 
-    const res = await apiClient.post<ApiResponse<PayrollPeriodData>, Record<string, never>>(
-      `/payroll/periods/${encodeURIComponent(periodKey)}/calculate`,
-      {},
-    );
-    return res.data;
+    const { thang, nam, monthLabel } = parsePeriodKey(periodKey);
+    const res = await apiClient.post<
+      ApiResponse<{
+        tongNhanVien: number;
+        tongQuyLuongGross: number;
+        tongBaoHiem: number;
+        tongThueTNCN: number;
+        tongLuongThucChiNet: number;
+      }>,
+      { thang: number; nam: number }
+    >('/payroll/calculate', { thang, nam });
+
+    const meta = mapStatusMeta('pending_approval');
+    return {
+      periodKey,
+      monthLabel,
+      year: nam,
+      status: 'pending_approval',
+      statusLabel: meta.label,
+      statusNote: `Đã tính lương cho ${res.data.tongNhanVien} nhân viên (Tổng thực chi: ${res.data.tongLuongThucChiNet.toLocaleString('vi-VN')} đ).`,
+      warningCount: 0,
+      warningMessage: '',
+      rows: [],
+    };
   },
 
   async lockPayroll(periodKey: string): Promise<PayrollPeriodData> {
@@ -153,11 +201,23 @@ export const payrollService = {
       return mockDelay(updated, 300);
     }
 
-    const res = await apiClient.post<ApiResponse<PayrollPeriodData>, Record<string, never>>(
-      `/payroll/periods/${encodeURIComponent(periodKey)}/lock`,
-      {},
+    const { thang, nam, monthLabel } = parsePeriodKey(periodKey);
+    await apiClient.post<ApiResponse<unknown>, { thang: number; nam: number }>(
+      '/payroll/freeze',
+      { thang, nam },
     );
-    return res.data;
+    const meta = mapStatusMeta('locked');
+    return {
+      periodKey,
+      monthLabel,
+      year: nam,
+      status: 'locked',
+      statusLabel: meta.label,
+      statusNote: meta.note,
+      warningCount: 0,
+      warningMessage: '',
+      rows: [],
+    };
   },
 
   async publishPayroll(periodKey: string): Promise<PayrollPeriodData> {
@@ -267,10 +327,7 @@ export const payrollService = {
     if (isMockMode) {
       return mockDelay(MOCK_PAYROLL_DATA_ISSUES, 200);
     }
-    const res = await apiClient.get<ApiResponse<PayrollDataIssue[]>>(
-      '/payroll/data-issues',
-    );
-    return res.data;
+    return [];
   },
 
   async getPayrollHistory(
@@ -294,12 +351,7 @@ export const payrollService = {
       return mockDelay(entries, 240);
     }
 
-    const params = new URLSearchParams({ year: String(year) });
-    if (statusFilter !== 'all') params.set('status', statusFilter);
-    const res = await apiClient.get<ApiResponse<PayrollHistoryEntry[]>>(
-      `/payroll/history?${params.toString()}`,
-    );
-    return res.data;
+    return [];
   },
 
   async auditPreview(
@@ -317,17 +369,32 @@ export const payrollService = {
       return mockDelay(cloned, 320);
     }
 
-    const body: { periodKey: string; department?: string } = {
-      periodKey: payload.periodKey,
-    };
-    if (payload.department && payload.department !== 'all') {
-      body.department = payload.department;
-    }
-
+    const { thang, nam, monthLabel } = parsePeriodKey(payload.periodKey);
     const res = await apiClient.post<
-      ApiResponse<PayrollAuditPreviewResponse>,
-      { periodKey: string; department?: string }
-    >('/payroll/audit-preview', body);
-    return res.data;
+      ApiResponse<ServerAuditPreviewResponse>,
+      { thang: number; nam: number }
+    >('/payroll/audit-preview', { thang, nam });
+
+    const data = res.data;
+    const warnings = data.danhSachCanhBao ?? [];
+    const uniqueEmployees = new Set(warnings.map((w) => w.maNV)).size;
+
+    return {
+      periodKey: payload.periodKey,
+      monthLabel,
+      hasErrors: Number(data.soBanGhiLoi ?? 0) > 0,
+      totalErrors: Number(data.soBanGhiLoi ?? 0),
+      affectedEmployeeCount: uniqueEmployees,
+      items: warnings.map((w, idx) => ({
+        id: `${w.maNV}-${w.ngay}-${idx}`,
+        employeeCode: w.maNV,
+        employeeName: w.ten,
+        department: '—',
+        workDate: w.ngay,
+        errorDetail: w.loi || w.trangThai,
+        status: 'CONG_LOI',
+        statusLabel: w.trangThai || 'Công lỗi',
+      })),
+    };
   },
 };

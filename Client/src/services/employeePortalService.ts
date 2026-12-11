@@ -22,15 +22,77 @@ import type {
   TodayPersonalShift,
   UpdatePersonalContactPayload,
 } from '../types/employeePortal';
-import type {
-  CreateRequestPayload,
-  RequestRecord,
-  RequestType,
-} from '../types/request';
+import type { CreateRequestPayload, RequestRecord, RequestType } from '../types/request';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
+import { authService, readStoredSession } from './authService';
+import { employeeService } from './employeeService';
+import {
+  buildCreateRequestFormData,
+  mapServerRequestToRecord,
+  type ServerRequestResponse,
+} from './requestService';
+
+interface ServerAttendanceRecord {
+  maChamCong: string;
+  ngayLamViec: string;
+  checkinTime: string;
+  checkOutTime?: string | null;
+  khoangCachCheckIn: number;
+  khoangCachCheckOut?: number | null;
+  trangThaiCheckIn: 'HOP_LE' | 'SAI_VI_TRI' | 'CONG_LOI' | 'NGHI_CO_PHEP' | 'VANG_KHONG_PHEP';
+  trangThaiCheckOut?: string | null;
+  soGioLamViec?: number;
+  soCong?: number;
+  isDiMuon: boolean;
+  isVeSom?: boolean;
+}
+
+interface ServerAttendanceToday {
+  trangThaiCa: 'CHUA_CHAM_CONG' | 'DANG_TRONG_CA' | 'DA_HOAN_THANH';
+  banGhi?: ServerAttendanceRecord | null;
+}
+
+interface ServerMonthlyTimesheet {
+  thang: number;
+  nam: number;
+  tongCongThucTe: number;
+  soLanDiMuon: number;
+  soLanVeSom: number;
+  soNgayCongLoi: number;
+  danhSachChiTiet: ServerAttendanceRecord[];
+}
+
+interface ServerPayslip {
+  kiLuong: string;
+  nhanVien: {
+    maNV: string;
+    ten: string;
+    tenPB?: string;
+    soNguoiPhuThuoc: number;
+  };
+  chiTietCong: {
+    congChuan: number;
+    congThucTe: number;
+    gioOT: number;
+  };
+  thuNhap: {
+    luongCoBan: number;
+    phuCap: number;
+    luongThoiGian: number;
+    luongOT: number;
+    tongThuNhapGross: number;
+  };
+  khoanKhauTru: {
+    baoHiemBatBuoc: number;
+    giamTruGiaCanh: number;
+    thuNhapTinhThue: number;
+    thueTNCN: number;
+  };
+  thucLinhNet: number;
+}
 
 let overviewStore: EmployeePortalOverview = structuredClone(MOCK_EMPLOYEE_OVERVIEW);
-let scheduleStore: PersonalScheduleData = structuredClone(MOCK_PERSONAL_SCHEDULE);
+const scheduleStore: PersonalScheduleData = structuredClone(MOCK_PERSONAL_SCHEDULE);
 let logsStore: AttendanceLogRecord[] = structuredClone(MOCK_PERSONAL_ATTENDANCE_LOGS);
 let timesheetStore: PersonalTimesheetData = structuredClone(MOCK_PERSONAL_TIMESHEET);
 let requestsStore: RequestRecord[] = structuredClone(MOCK_PERSONAL_REQUESTS);
@@ -39,19 +101,92 @@ let notificationsStore: EmployeeNotificationItem[] = structuredClone(
   MOCK_EMPLOYEE_NOTIFICATIONS,
 );
 
-function formatCurrentTime(): string {
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
-}
-
 function formatToday(): string {
   const now = new Date();
   const dd = String(now.getDate()).padStart(2, '0');
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const yyyy = now.getFullYear();
   return `${dd}/${mm}/${yyyy}`;
+}
+
+function formatCurrentTime(): string {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatTimeHm(iso?: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatDateVi(iso?: string | null): string {
+  if (!iso) return formatToday();
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+function mapServerTodayToShift(today: ServerAttendanceToday): TodayPersonalShift {
+  const rec = today.banGhi;
+  const state =
+    today.trangThaiCa === 'DA_HOAN_THANH'
+      ? 'completed'
+      : today.trangThaiCa === 'DANG_TRONG_CA'
+        ? 'working'
+        : 'not_checked_in';
+  return {
+    shiftName: 'Ca hành chính',
+    dateLabel: rec?.ngayLamViec ? formatDateVi(rec.ngayLamViec) : formatToday(),
+    locationName: 'Văn phòng công ty',
+    timeRange: '08:00 – 17:00',
+    checkInTime: formatTimeHm(rec?.checkinTime),
+    checkOutTime: formatTimeHm(rec?.checkOutTime),
+    state,
+  };
+}
+
+function mapServerAttendanceRecord(
+  rec: ServerAttendanceRecord,
+  employeeCode: string,
+  employeeName: string,
+  department: string,
+): AttendanceLogRecord {
+  const status =
+    rec.trangThaiCheckIn === 'CONG_LOI' || rec.trangThaiCheckIn === 'SAI_VI_TRI'
+      ? 'error'
+      : rec.isDiMuon
+        ? 'late'
+        : 'on_time';
+  const statusLabel =
+    status === 'error'
+      ? rec.trangThaiCheckIn === 'SAI_VI_TRI'
+        ? 'Sai vị trí'
+        : 'Công lỗi'
+      : status === 'late'
+        ? 'Đi muộn'
+        : 'Đúng giờ';
+
+  const hours = rec.soGioLamViec ?? 0;
+  const h = Math.floor(hours);
+  const m = Math.round((hours - h) * 60);
+
+  return {
+    id: rec.maChamCong,
+    employeeId: employeeCode,
+    employeeCode,
+    employeeName,
+    department,
+    date: formatDateVi(rec.ngayLamViec),
+    shiftCode: 'HC',
+    checkIn: formatTimeHm(rec.checkinTime) ?? '—',
+    checkOut: formatTimeHm(rec.checkOutTime) ?? '—',
+    workHours: hours > 0 ? `${h}h ${String(m).padStart(2, '0')}` : '—',
+    status,
+    statusLabel,
+    note: `Khoảng cách check-in: ${Math.round(rec.khoangCachCheckIn)}m`,
+  };
 }
 
 function mapRequestTypeLabel(type: RequestType): string {
@@ -80,8 +215,31 @@ export const employeePortalService = {
       };
       return mockDelay(overviewStore, 240);
     }
-    const res = await apiClient.get<ApiResponse<EmployeePortalOverview>>('/me/overview');
-    return res.data;
+
+    const now = new Date();
+    const thang = now.getMonth() + 1;
+    const nam = now.getFullYear();
+
+    const [todayRes, currentUser, timesheetRes] = await Promise.all([
+      apiClient.get<ApiResponse<ServerAttendanceToday>>('/attendance/today'),
+      authService.getCurrentUser().catch(() => readStoredSession()?.user ?? null),
+      apiClient
+        .get<ApiResponse<ServerMonthlyTimesheet>>(
+          `/attendance/my-timesheet?thang=${thang}&nam=${nam}`,
+        )
+        .catch(() => null),
+    ]);
+
+    return {
+      todayShift: mapServerTodayToShift(todayRes.data),
+      employeeCode: currentUser?.employeeCode ?? currentUser?.id ?? 'NV',
+      employeeName: currentUser?.fullName ?? 'Nhân viên',
+      department: currentUser?.department ?? '—',
+      employmentStatusLabel: 'Đang làm việc',
+      completedWorkDays: Number(timesheetRes?.data?.tongCongThucTe ?? 0),
+      remainingLeaveDays: Number(currentUser?.soPhepNamConLai ?? 12),
+      pendingRequestsCount: 0,
+    };
   },
 
   async checkIn(payload: GpsCheckPayload): Promise<TodayPersonalShift> {
@@ -105,11 +263,25 @@ export const employeePortalService = {
       };
       return mockDelay(nextShift, 340);
     }
-    const res = await apiClient.post<ApiResponse<TodayPersonalShift>, GpsCheckPayload>(
-      '/me/attendance/check-in',
-      payload,
-    );
-    return res.data;
+
+    const res = await apiClient.post<
+      ApiResponse<ServerAttendanceRecord>,
+      { latitude: number; longitude: number; accuracy: number }
+    >('/attendance/check-in', {
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+      accuracy: payload.accuracy ?? 15,
+    });
+
+    return {
+      shiftName: 'Ca hành chính',
+      dateLabel: formatDateVi(res.data.ngayLamViec),
+      locationName: payload.locationLabel || 'Văn phòng công ty',
+      timeRange: '08:00 – 17:00',
+      checkInTime: formatTimeHm(res.data.checkinTime),
+      checkOutTime: formatTimeHm(res.data.checkOutTime),
+      state: 'working',
+    };
   },
 
   async checkOut(payload: GpsCheckPayload): Promise<TodayPersonalShift> {
@@ -143,7 +315,7 @@ export const employeePortalService = {
           employeeCode: profileStore.code,
           employeeName: profileStore.fullName,
           department: profileStore.department,
-          date: '08/12/2026',
+          date: formatToday(),
           shiftCode: 'HC',
           checkIn: nextShift.checkInTime ?? '08:00',
           checkOut: timeNow,
@@ -155,49 +327,123 @@ export const employeePortalService = {
       ];
       return mockDelay(nextShift, 340);
     }
-    const res = await apiClient.post<ApiResponse<TodayPersonalShift>, GpsCheckPayload>(
-      '/me/attendance/check-out',
-      payload,
-    );
-    return res.data;
+
+    const res = await apiClient.post<
+      ApiResponse<ServerAttendanceRecord>,
+      { latitude: number; longitude: number; accuracy: number }
+    >('/attendance/check-out', {
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+      accuracy: payload.accuracy ?? 15,
+    });
+
+    return {
+      shiftName: 'Ca hành chính',
+      dateLabel: formatDateVi(res.data.ngayLamViec),
+      locationName: payload.locationLabel || 'Văn phòng công ty',
+      timeRange: '08:00 – 17:00',
+      checkInTime: formatTimeHm(res.data.checkinTime),
+      checkOutTime: formatTimeHm(res.data.checkOutTime),
+      state: 'completed',
+    };
   },
 
   async getMySchedule(): Promise<PersonalScheduleData> {
     if (isMockMode) {
       return mockDelay(scheduleStore, 220);
     }
-    const res = await apiClient.get<ApiResponse<PersonalScheduleData>>(
-      '/me/attendance/schedule',
-    );
-    return res.data;
+    return scheduleStore;
   },
 
   async getMyAttendanceLogs(): Promise<AttendanceLogRecord[]> {
     if (isMockMode) {
       return mockDelay(logsStore, 220);
     }
-    const res = await apiClient.get<ApiResponse<AttendanceLogRecord[]>>(
-      '/me/attendance/logs',
+
+    const now = new Date();
+    const thang = now.getMonth() + 1;
+    const nam = now.getFullYear();
+    const session = readStoredSession();
+    const res = await apiClient.get<ApiResponse<ServerMonthlyTimesheet>>(
+      `/attendance/my-timesheet?thang=${thang}&nam=${nam}`,
     );
-    return res.data;
+    const list = res.data?.danhSachChiTiet ?? [];
+    return list.map((rec) =>
+      mapServerAttendanceRecord(
+        rec,
+        session?.user.employeeCode ?? session?.user.id ?? 'NV',
+        session?.user.fullName ?? 'Nhân viên',
+        session?.user.department ?? '—',
+      ),
+    );
   },
 
   async getMyTimesheet(): Promise<PersonalTimesheetData> {
     if (isMockMode) {
       return mockDelay(timesheetStore, 220);
     }
-    const res = await apiClient.get<ApiResponse<PersonalTimesheetData>>(
-      '/me/attendance/timesheet',
+
+    const now = new Date();
+    const thang = now.getMonth() + 1;
+    const nam = now.getFullYear();
+    const res = await apiClient.get<ApiResponse<ServerMonthlyTimesheet>>(
+      `/attendance/my-timesheet?thang=${thang}&nam=${nam}`,
     );
-    return res.data;
+    const data = res.data;
+    const totalHours = (data.danhSachChiTiet ?? []).reduce(
+      (sum, item) => sum + Number(item.soGioLamViec ?? 0),
+      0,
+    );
+
+    const days = (data.danhSachChiTiet ?? []).map((item) => {
+      const d = new Date(item.ngayLamViec);
+      const dayNum = Number.isNaN(d.getTime()) ? 1 : d.getDate();
+      const status: PersonalTimesheetData['days'][number]['status'] =
+        item.trangThaiCheckIn === 'CONG_LOI' || item.trangThaiCheckIn === 'SAI_VI_TRI'
+          ? 'error'
+          : item.trangThaiCheckIn === 'NGHI_CO_PHEP'
+            ? 'leave'
+            : item.isDiMuon
+              ? 'late'
+              : 'full';
+
+      return {
+        day: dayNum,
+        status,
+        daySymbol: status === 'error' ? '!' : status === 'leave' ? 'P' : status === 'late' ? 'L' : '1',
+        hoursText: item.soGioLamViec ? `${item.soGioLamViec}h` : '0h',
+        checkIn: formatTimeHm(item.checkinTime) ?? '—',
+        checkOut: formatTimeHm(item.checkOutTime) ?? '—',
+      };
+    });
+
+    return {
+      monthLabel: `Tháng ${data.thang}/${data.nam}`,
+      statusLabel: data.soNgayCongLoi > 0 ? `Có ${data.soNgayCongLoi} công lỗi` : 'Hợp lệ',
+      totalDays: Number(data.tongCongThucTe ?? 0),
+      totalHoursLabel: `${totalHours.toFixed(1)} giờ`,
+      approvedOtLabel: '0 giờ',
+      days,
+    };
   },
 
   async getMyRequests(): Promise<RequestRecord[]> {
     if (isMockMode) {
       return mockDelay(requestsStore, 240);
     }
-    const res = await apiClient.get<ApiResponse<RequestRecord[]>>('/me/requests');
-    return res.data;
+    const session = readStoredSession();
+    try {
+      const res = await apiClient.get<ApiResponse<ServerRequestResponse[]>>('/requests/pending');
+      const userId = session?.user.employeeCode ?? session?.user.id;
+      return (res.data ?? [])
+        .map((item) => mapServerRequestToRecord(item, userId))
+        .filter((item) => !userId || item.employeeId === userId);
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 403) {
+        return [];
+      }
+      throw error;
+    }
   },
 
   async createMyRequest(payload: CreateRequestPayload): Promise<RequestRecord> {
@@ -266,19 +512,29 @@ export const employeePortalService = {
       return mockDelay(created, 320);
     }
 
-    const res = await apiClient.post<ApiResponse<RequestRecord>, CreateRequestPayload>(
-      '/me/requests',
-      payload,
+    const formData = buildCreateRequestFormData(payload);
+    const res = await apiClient.post<ApiResponse<ServerRequestResponse>, FormData>(
+      '/requests',
+      formData,
     );
-    return res.data;
+    const session = readStoredSession();
+    return mapServerRequestToRecord(res.data, session?.user.employeeCode ?? session?.user.id);
   },
 
   async getMyProfile(): Promise<PersonalEmployeeProfile> {
     if (isMockMode) {
       return mockDelay(profileStore, 220);
     }
-    const res = await apiClient.get<ApiResponse<PersonalEmployeeProfile>>('/me/profile');
-    return res.data;
+    const user = await authService.getCurrentUser();
+    const maNV = user?.employeeCode ?? user?.id;
+    if (!maNV) {
+      throw new ApiClientError('Không xác định được mã nhân viên hiện tại.', 401);
+    }
+    const found = await employeeService.getEmployeeById(maNV);
+    if (!found) {
+      throw new ApiClientError('Không tìm thấy hồ sơ nhân viên.', 404);
+    }
+    return found;
   },
 
   async updateMyContact(
@@ -295,11 +551,15 @@ export const employeePortalService = {
       };
       return mockDelay(profileStore, 280);
     }
-    const res = await apiClient.patch<
-      ApiResponse<PersonalEmployeeProfile>,
-      UpdatePersonalContactPayload
-    >('/me/profile/contact', payload);
-    return res.data;
+
+    await apiClient.patch<
+      ApiResponse<unknown>,
+      { soDienThoai: string; diaChi: string }
+    >('/employees/profile/me', {
+      soDienThoai: payload.phone.trim(),
+      diaChi: payload.address.trim(),
+    });
+    return this.getMyProfile();
   },
 
   async changeMyPassword(
@@ -309,9 +569,9 @@ export const employeePortalService = {
       if (!payload.currentPassword) {
         throw new ApiClientError('Vui lòng nhập mật khẩu hiện tại.', 400);
       }
-      if (payload.newPassword.length < 6) {
+      if (payload.newPassword.length < 8) {
         throw new ApiClientError(
-          'Mật khẩu mới phải có tối thiểu 6 ký tự.',
+          'Mật khẩu mới phải có tối thiểu 8 ký tự.',
           400,
         );
       }
@@ -320,11 +580,12 @@ export const employeePortalService = {
         320,
       );
     }
-    const res = await apiClient.post<
-      ApiResponse<{ message: string }>,
-      ChangePersonalPasswordPayload
-    >('/me/security/password', payload);
-    return res.data;
+
+    const res = await apiClient.put<ApiResponse<null>, ChangePersonalPasswordPayload>(
+      '/auth/change-password',
+      payload,
+    );
+    return { message: res.message ?? 'Đổi mật khẩu tài khoản thành công.' };
   },
 
   async getMyPayslip(periodKey: string): Promise<PersonalPayslipItem> {
@@ -335,20 +596,65 @@ export const employeePortalService = {
       }
       return mockDelay(found, 240);
     }
-    const res = await apiClient.get<ApiResponse<PersonalPayslipItem>>(
-      `/me/payslips?period=${encodeURIComponent(periodKey)}`,
-    );
-    return res.data;
+
+    const [yearStr, monthStr] = periodKey.split('-');
+    const monthLabel =
+      yearStr && monthStr ? `Tháng ${Number(monthStr)}/${yearStr}` : periodKey;
+
+    try {
+      const res = await apiClient.get<ApiResponse<ServerPayslip>>(
+        `/payroll/payslips/my-payslip?kiLuong=${encodeURIComponent(periodKey)}`,
+      );
+      const p = res.data;
+      return {
+        periodKey: p.kiLuong,
+        monthLabel,
+        isPublished: true,
+        employeeName: p.nhanVien.ten,
+        employeeCode: p.nhanVien.maNV,
+        department: p.nhanVien.tenPB ?? '—',
+        workDaysLabel: `${p.chiTietCong.congThucTe} / ${p.chiTietCong.congChuan} ngày`,
+        baseSalary: Number(p.thuNhap.luongThoiGian ?? 0),
+        allowance: Number(p.thuNhap.phuCap ?? 0),
+        overtimePay: Number(p.thuNhap.luongOT ?? 0),
+        bonusIncome: 0,
+        grossIncome: Number(p.thuNhap.tongThuNhapGross ?? 0),
+        insurance: Number(p.khoanKhauTru.baoHiemBatBuoc ?? 0),
+        tax: Number(p.khoanKhauTru.thueTNCN ?? 0),
+        advanceDeduction: 0,
+        netSalary: Number(p.thucLinhNet ?? 0),
+      };
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 404) {
+        const session = readStoredSession();
+        return {
+          periodKey,
+          monthLabel,
+          isPublished: false,
+          employeeName: session?.user.fullName ?? 'Nhân viên',
+          employeeCode: session?.user.employeeCode ?? '',
+          department: session?.user.department ?? '—',
+          workDaysLabel: '—',
+          baseSalary: 0,
+          allowance: 0,
+          overtimePay: 0,
+          bonusIncome: 0,
+          grossIncome: 0,
+          insurance: 0,
+          tax: 0,
+          advanceDeduction: 0,
+          netSalary: 0,
+        };
+      }
+      throw error;
+    }
   },
 
   async getMyNotifications(): Promise<EmployeeNotificationItem[]> {
     if (isMockMode) {
       return mockDelay(notificationsStore, 220);
     }
-    const res = await apiClient.get<ApiResponse<EmployeeNotificationItem[]>>(
-      '/me/notifications',
-    );
-    return res.data;
+    return [];
   },
 
   async markNotificationRead(id: string): Promise<EmployeeNotificationItem[]> {
@@ -358,10 +664,6 @@ export const employeePortalService = {
       );
       return mockDelay(notificationsStore, 150);
     }
-    const res = await apiClient.patch<
-      ApiResponse<EmployeeNotificationItem[]>,
-      Record<string, never>
-    >(`/me/notifications/${encodeURIComponent(id)}/read`, {});
-    return res.data;
+    return [];
   },
 };

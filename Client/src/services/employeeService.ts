@@ -3,13 +3,34 @@ import type { ApiResponse } from '../types/common';
 import type {
   CreateEmployeePayload,
   EmployeeFilterParams,
+  EmployeeGender,
   EmployeeRecord,
+  EmployeeRole,
   EmployeeStats,
   EmployeeStatus,
   ResetEmployeePasswordPayload,
   UpdateEmployeePayload,
 } from '../types/employee';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
+
+interface ServerEmployeeResponse {
+  maNV: string;
+  ten: string;
+  cccd?: string;
+  mail: string;
+  soDienThoai: string;
+  diaChi: string;
+  gioiTinh: 'NAM' | 'NU' | 'KHAC';
+  ngaySinh: string;
+  ngayVaoLam: string;
+  soPhepNamConLai: number;
+  soNguoiPhuThuoc: number;
+  maPB: string;
+  tenPB?: string;
+  chucVu?: string;
+  trangThai: 'DANG_LAM_VIEC' | 'DA_NGHI_VIEC';
+  roles: Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'DIRECTOR' | 'ADMIN'>;
+}
 
 let mockEmployeeStore: EmployeeRecord[] = structuredClone(MOCK_EMPLOYEES);
 
@@ -33,6 +54,98 @@ function buildInitials(fullName: string): string {
   return `${first}${last}`.toUpperCase();
 }
 
+function formatDateVi(isoOrDate: string): string {
+  if (!isoOrDate) return '';
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(isoOrDate)) return isoOrDate;
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return isoOrDate;
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function toIsoDate(value: string, fallback: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return fallback;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const match = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (match) {
+    return `${match[3]}-${match[2]}-${match[1]}`;
+  }
+  const d = new Date(trimmed);
+  if (!Number.isNaN(d.getTime())) {
+    return d.toISOString().slice(0, 10);
+  }
+  return fallback;
+}
+
+function mapServerRoleToUiRole(
+  roles: ServerEmployeeResponse['roles'],
+): EmployeeRole {
+  if (roles.includes('ADMIN')) return 'Admin';
+  if (roles.includes('DIRECTOR')) return 'Giám đốc';
+  if (roles.includes('HR')) return 'Nhân sự';
+  if (roles.includes('MANAGER')) return 'Quản lý';
+  return 'Nhân viên';
+}
+
+function mapUiRoleToServerRoles(
+  role: EmployeeRole,
+): Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'DIRECTOR' | 'ADMIN'> {
+  switch (role) {
+    case 'Admin':
+      return ['EMPLOYEE', 'ADMIN'];
+    case 'Giám đốc':
+      return ['EMPLOYEE', 'DIRECTOR'];
+    case 'Nhân sự':
+      return ['EMPLOYEE', 'HR'];
+    case 'Quản lý':
+      return ['EMPLOYEE', 'MANAGER'];
+    default:
+      return ['EMPLOYEE'];
+  }
+}
+
+function mapServerGender(g: ServerEmployeeResponse['gioiTinh']): EmployeeGender {
+  if (g === 'NU') return 'Nữ';
+  if (g === 'KHAC') return 'Khác';
+  return 'Nam';
+}
+
+function mapUiGenderToServer(g?: EmployeeGender): 'NAM' | 'NU' | 'KHAC' {
+  if (g === 'Nữ') return 'NU';
+  if (g === 'Khác') return 'KHAC';
+  return 'NAM';
+}
+
+export function mapServerEmployeeToRecord(emp: ServerEmployeeResponse): EmployeeRecord {
+  const status: EmployeeStatus =
+    emp.trangThai === 'DA_NGHI_VIEC' ? 'inactive' : 'active';
+  return {
+    id: emp.maNV,
+    code: emp.maNV,
+    initials: buildInitials(emp.ten),
+    fullName: emp.ten,
+    phone: emp.soDienThoai,
+    email: emp.mail,
+    role: mapServerRoleToUiRole(emp.roles ?? ['EMPLOYEE']),
+    maPB: emp.maPB,
+    department: emp.tenPB ?? emp.maPB,
+    jobTitle: emp.chucVu ?? 'Nhân viên',
+    joinDate: formatDateVi(emp.ngayVaoLam),
+    status,
+    statusLabel: mapStatusLabel(status),
+    dateOfBirth: formatDateVi(emp.ngaySinh),
+    gender: mapServerGender(emp.gioiTinh),
+    address: emp.diaChi ?? '',
+    citizenId: emp.cccd ?? '',
+    dependentsCount: Number(emp.soNguoiPhuThuoc ?? 0),
+    remainingLeaveDays: Number(emp.soPhepNamConLai ?? 12),
+    contracts: [],
+  };
+}
+
 function computeStats(list: EmployeeRecord[]): EmployeeStats {
   return {
     total: list.length,
@@ -40,6 +153,20 @@ function computeStats(list: EmployeeRecord[]): EmployeeStats {
     onLeave: list.filter((emp) => emp.status === 'on_leave').length,
     inactive: list.filter((emp) => emp.status === 'inactive').length,
   };
+}
+
+function resolveDepartmentCode(deptNameOrCode: string): string {
+  const trimmed = deptNameOrCode.trim();
+  if (!trimmed) return 'PB-HR';
+  if (/^PB[-_]/i.test(trimmed)) return trimmed.toUpperCase();
+  const lower = trimmed.toLowerCase();
+  if (lower.includes('công nghệ') || lower.includes('it') || lower.includes('kỹ thuật')) {
+    return 'PB-IT';
+  }
+  if (lower.includes('nhân sự') || lower.includes('hr')) return 'PB-HR';
+  if (lower.includes('kinh doanh') || lower.includes('sales')) return 'PB-KD';
+  if (lower.includes('kế toán') || lower.includes('tài chính')) return 'PB-KT';
+  return trimmed;
 }
 
 export const employeeService = {
@@ -78,21 +205,39 @@ export const employeeService = {
     }
 
     const params = new URLSearchParams();
-    if (filters?.search) params.set('search', filters.search);
-    if (filters?.status && filters.status !== 'all') params.set('status', filters.status);
-    if (filters?.department && filters.department !== 'all') {
-      params.set('department', filters.department);
+    params.set('limit', '100');
+    if (filters?.search) params.set('keyword', filters.search.trim());
+    if (filters?.status && filters.status !== 'all') {
+      if (filters.status === 'active') params.set('trangThai', 'DANG_LAM_VIEC');
+      if (filters.status === 'inactive') params.set('trangThai', 'DA_NGHI_VIEC');
     }
-    if (filters?.jobTitle && filters.jobTitle !== 'all') {
-      params.set('jobTitle', filters.jobTitle);
-    }
-    if (filters?.role && filters.role !== 'all') params.set('role', filters.role);
 
     const query = params.toString();
-    const res = await apiClient.get<
-      ApiResponse<{ items: EmployeeRecord[]; stats: EmployeeStats }>
-    >(`/employees${query ? `?${query}` : ''}`);
-    return res.data;
+    const res = await apiClient.get<ApiResponse<ServerEmployeeResponse[]>>(
+      `/employees${query ? `?${query}` : ''}`,
+    );
+    const allMapped = (res.data ?? []).map(mapServerEmployeeToRecord);
+
+    const filtered = allMapped.filter((emp) => {
+      if (filters?.department && filters.department !== 'all' && emp.department !== filters.department && emp.maPB !== filters.department) {
+        return false;
+      }
+      if (filters?.jobTitle && filters.jobTitle !== 'all' && emp.jobTitle !== filters.jobTitle) {
+        return false;
+      }
+      if (filters?.role && filters.role !== 'all' && emp.role !== filters.role) {
+        return false;
+      }
+      if (filters?.status === 'on_leave') {
+        return false;
+      }
+      return true;
+    });
+
+    return {
+      items: filtered,
+      stats: computeStats(allMapped),
+    };
   },
 
   async getEmployeeById(id: string): Promise<EmployeeRecord | null> {
@@ -100,10 +245,10 @@ export const employeeService = {
       const found = mockEmployeeStore.find((emp) => emp.id === id) ?? null;
       return mockDelay(found, 240);
     }
-    const res = await apiClient.get<ApiResponse<EmployeeRecord | null>>(
+    const res = await apiClient.get<ApiResponse<ServerEmployeeResponse | null>>(
       `/employees/${encodeURIComponent(id)}`,
     );
-    return res.data;
+    return res.data ? mapServerEmployeeToRecord(res.data) : null;
   },
 
   async createEmployee(payload: CreateEmployeePayload): Promise<EmployeeRecord> {
@@ -132,10 +277,11 @@ export const employeeService = {
         joinDate: payload.joinDate || new Date().toLocaleDateString('vi-VN'),
         status: 'active',
         statusLabel: 'Hoạt động',
-        dateOfBirth: '',
-        gender: 'Nam',
-        address: '',
-        citizenId: '',
+        dateOfBirth: payload.dateOfBirth ?? '',
+        gender: payload.gender ?? 'Nam',
+        address: payload.address ?? '',
+        citizenId: payload.citizenId ?? '',
+        dependentsCount: payload.dependentsCount ?? 0,
         remainingLeaveDays: 12,
         contracts: [],
       };
@@ -144,11 +290,27 @@ export const employeeService = {
       return mockDelay(newEmployee, 360);
     }
 
-    const res = await apiClient.post<ApiResponse<EmployeeRecord>, CreateEmployeePayload>(
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const serverBody = {
+      maNV: payload.code.trim().toUpperCase(),
+      ten: payload.fullName.trim(),
+      cccd: (payload.citizenId ?? '').trim(),
+      mail: payload.email.trim().toLowerCase(),
+      diaChi: (payload.address ?? '').trim(),
+      gioiTinh: mapUiGenderToServer(payload.gender),
+      ngaySinh: toIsoDate(payload.dateOfBirth ?? '', '1998-01-01'),
+      soDienThoai: payload.phone.trim(),
+      ngayVaoLam: toIsoDate(payload.joinDate, todayIso),
+      soNguoiPhuThuoc: payload.dependentsCount ?? 0,
+      maPB: payload.maPB?.trim() || resolveDepartmentCode(payload.department),
+      roles: mapUiRoleToServerRoles(payload.role),
+    };
+
+    const res = await apiClient.post<ApiResponse<ServerEmployeeResponse>, typeof serverBody>(
       '/employees',
-      payload,
+      serverBody,
     );
-    return res.data;
+    return mapServerEmployeeToRecord(res.data);
   },
 
   async updateEmployee(
@@ -180,21 +342,20 @@ export const employeeService = {
       return mockDelay(updated, 320);
     }
 
-    const res = await apiClient.patch<ApiResponse<EmployeeRecord>, UpdateEmployeePayload>(
-      `/employees/${encodeURIComponent(id)}`,
-      payload,
+    const res = await apiClient.patch<ApiResponse<ServerEmployeeResponse>, Record<string, unknown>>(
+      '/employees/profile/me',
+      {
+        ...(payload.phone !== undefined ? { soDienThoai: payload.phone } : {}),
+        ...(payload.address !== undefined ? { diaChi: payload.address } : {}),
+      },
     );
-    return res.data;
+    return mapServerEmployeeToRecord(res.data);
   },
 
   async resetEmployeePassword(
     payload: ResetEmployeePasswordPayload,
   ): Promise<{ message: string }> {
     if (isMockMode) {
-      const target = mockEmployeeStore.find((emp) => emp.id === payload.employeeId);
-      if (!target) {
-        throw new ApiClientError('Không tìm thấy nhân viên.', 404, 'NOT_FOUND');
-      }
       if (payload.newPassword.length < 6) {
         throw new ApiClientError(
           'Mật khẩu mới phải có tối thiểu 6 ký tự.',
@@ -203,19 +364,17 @@ export const employeeService = {
         );
       }
       return mockDelay(
-        {
-          message: `Đã đặt lại mật khẩu cho ${target.fullName} (${target.code}).`,
-        },
-        360,
+        { message: 'Đã đặt lại mật khẩu thành công cho nhân viên.' },
+        320,
       );
     }
 
     const res = await apiClient.post<
-      ApiResponse<{ message: string }>,
-      { newPassword: string }
-    >(`/employees/${encodeURIComponent(payload.employeeId)}/reset-password`, {
-      newPassword: payload.newPassword,
-    });
-    return res.data;
+      ApiResponse<{ message?: string }>,
+      Record<string, never>
+    >(`/users/${encodeURIComponent(payload.employeeId)}/reset-password-admin`, {});
+    return {
+      message: res.message ?? 'Đã đặt lại mật khẩu thành công cho nhân viên.',
+    };
   },
 };

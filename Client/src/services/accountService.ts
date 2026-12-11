@@ -9,6 +9,16 @@ import type {
 import type { ApiResponse } from '../types/common';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
 
+interface ServerUserAccountResponse {
+  maNV: string;
+  email: string;
+  tenNV?: string;
+  maPB?: string;
+  trangThai: 'HOAT_DONG' | 'BI_KHOA';
+  soLanDangNhapSai: number;
+  roles?: Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'DIRECTOR' | 'ADMIN'>;
+}
+
 let mockAccountStore: AccountRecord[] = structuredClone(MOCK_ACCOUNTS);
 
 function formatToday(): string {
@@ -17,6 +27,30 @@ function formatToday(): string {
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const yyyy = now.getFullYear();
   return `${dd}/${mm}/${yyyy}`;
+}
+
+function mapServerUserToAccountRecord(u: ServerUserAccountResponse): AccountRecord {
+  const isLocked = u.trangThai === 'BI_KHOA';
+  const status: AccountStatus = isLocked ? 'locked' : 'active';
+  let role: AccountRole = 'Nhân viên';
+  if (u.roles?.includes('ADMIN') || u.roles?.includes('HR')) {
+    role = 'Nhân sự';
+  } else if (u.roles?.includes('MANAGER') || u.roles?.includes('DIRECTOR')) {
+    role = 'Quản lý';
+  }
+
+  return {
+    id: u.maNV,
+    employeeCode: u.maNV,
+    employeeName: u.tenNV ?? u.maNV,
+    phone: u.email,
+    email: u.email,
+    department: u.maPB ?? '—',
+    role,
+    status,
+    statusLabel: isLocked ? 'Đã khóa' : 'Đang hoạt động',
+    updatedAt: formatToday(),
+  };
 }
 
 function computeAccountStats(list: AccountRecord[]): AccountStats {
@@ -58,16 +92,29 @@ export const accountService = {
       );
     }
 
-    const params = new URLSearchParams();
-    if (filters?.search) params.set('search', filters.search);
-    if (filters?.role && filters.role !== 'all') params.set('role', filters.role);
-    if (filters?.status && filters.status !== 'all') params.set('status', filters.status);
+    const res = await apiClient.get<ApiResponse<ServerUserAccountResponse[]>>('/users');
+    const allMapped = (res.data ?? []).map(mapServerUserToAccountRecord);
+    const search = (filters?.search ?? '').trim().toLowerCase();
+    const role = filters?.role ?? 'all';
+    const status = filters?.status ?? 'all';
 
-    const query = params.toString();
-    const res = await apiClient.get<
-      ApiResponse<{ items: AccountRecord[]; stats: AccountStats }>
-    >(`/accounts${query ? `?${query}` : ''}`);
-    return res.data;
+    const filtered = allMapped.filter((acc) => {
+      if (search) {
+        const matches =
+          acc.employeeName.toLowerCase().includes(search) ||
+          acc.employeeCode.toLowerCase().includes(search) ||
+          acc.phone.toLowerCase().includes(search);
+        if (!matches) return false;
+      }
+      if (role !== 'all' && acc.role !== role) return false;
+      if (status !== 'all' && acc.status !== status) return false;
+      return true;
+    });
+
+    return {
+      items: filtered,
+      stats: computeAccountStats(allMapped),
+    };
   },
 
   async updateAccountRole(id: string, role: AccountRole): Promise<AccountRecord> {
@@ -86,11 +133,11 @@ export const accountService = {
       return mockDelay(updated, 300);
     }
 
-    const res = await apiClient.patch<ApiResponse<AccountRecord>, { role: AccountRole }>(
-      `/accounts/${encodeURIComponent(id)}/role`,
-      { role },
+    throw new ApiClientError(
+      'Backend hiện quản lý vai trò trực tiếp trên hồ sơ nhân viên.',
+      405,
+      'METHOD_NOT_ALLOWED',
     );
-    return res.data;
   },
 
   async resetAccountPassword(
@@ -122,10 +169,12 @@ export const accountService = {
     }
 
     const res = await apiClient.post<
-      ApiResponse<{ message: string }>,
-      { newPassword: string }
-    >(`/accounts/${encodeURIComponent(id)}/reset-password`, { newPassword });
-    return res.data;
+      ApiResponse<{ message?: string }>,
+      Record<string, never>
+    >(`/users/${encodeURIComponent(id)}/reset-password-admin`, {});
+    return {
+      message: res.message ?? 'Đã đặt lại mật khẩu cho tài khoản.',
+    };
   },
 
   async toggleAccountLock(id: string, lock: boolean): Promise<AccountRecord> {
@@ -146,10 +195,12 @@ export const accountService = {
       return mockDelay(updated, 300);
     }
 
-    const res = await apiClient.patch<ApiResponse<AccountRecord>, { locked: boolean }>(
-      `/accounts/${encodeURIComponent(id)}/status`,
-      { locked: lock },
-    );
-    return res.data;
+    const res = await apiClient.patch<
+      ApiResponse<ServerUserAccountResponse>,
+      { status: 'HOAT_DONG' | 'BI_KHOA' }
+    >(`/users/${encodeURIComponent(id)}/status`, {
+      status: lock ? 'BI_KHOA' : 'HOAT_DONG',
+    });
+    return mapServerUserToAccountRecord(res.data);
   },
 };
