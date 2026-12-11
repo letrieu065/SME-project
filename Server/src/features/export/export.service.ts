@@ -5,13 +5,15 @@
  */
 
 import ExcelJS from 'exceljs';
-import * as pdfmake from 'pdfmake';
+import * as pdfmakeModule from 'pdfmake';
 import * as vfsFonts from 'pdfmake/build/vfs_fonts';
 import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 import prisma from '../../config/prisma';
 import { AppError } from '../../utils/app-error.util';
 import { ExportPeriodQueryDto } from './export.types';
 import { JwtUserPayload } from '../../types';
+
+const pdfmake: any = (pdfmakeModule as any).default || pdfmakeModule;
 
 const vfs = vfsFonts as unknown as Record<string, string>;
 pdfmake.setFonts({
