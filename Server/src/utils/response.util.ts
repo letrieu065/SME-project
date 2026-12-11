@@ -13,7 +13,7 @@ export const sendSuccess = <T = any>(
   message: string = 'Thành công',
   data: T | null = null
 ): Response => {
-  const payload: SuccessEnvelope<T> = {
+  const payload: SuccessEnvelope<T | null> = {
     success: true,
     statusCode,
     message,
