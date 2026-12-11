@@ -1,122 +1,246 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState, type ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { EmployeeLayout } from './components/employee-portal/EmployeeLayout';
+import { AppLayout } from './components/layout/AppLayout';
+import { ManagerLayout } from './components/manager/ManagerLayout';
+import { AccountsPage } from './pages/AccountsPage';
+import { AttendanceLogsPage } from './pages/AttendanceLogsPage';
+import { ContractsPage } from './pages/ContractsPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { EmployeeAttendancePage } from './pages/employee/EmployeeAttendancePage';
+import { EmployeeHomePage } from './pages/employee/EmployeeHomePage';
+import { EmployeeNotificationsPage } from './pages/employee/EmployeeNotificationsPage';
+import { EmployeePayslipPage } from './pages/employee/EmployeePayslipPage';
+import { EmployeeProfilePortalPage } from './pages/employee/EmployeeProfilePortalPage';
+import { EmployeeRequestsPage } from './pages/employee/EmployeeRequestsPage';
+import { EmployeeProfilePage } from './pages/EmployeeProfilePage';
+import { EmployeesPage } from './pages/EmployeesPage';
+import { LoginPage } from './pages/LoginPage';
+import { ManagerApprovalsPage } from './pages/manager/ManagerApprovalsPage';
+import { ManagerEmployeesPage } from './pages/manager/ManagerEmployeesPage';
+import { PayrollHistoryPage } from './pages/PayrollHistoryPage';
+import { PayrollPage } from './pages/PayrollPage';
+import { PayslipsPage } from './pages/PayslipsPage';
+import { RequestsPage } from './pages/RequestsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { TimesheetPage } from './pages/TimesheetPage';
+import { WorkSchedulePage } from './pages/WorkSchedulePage';
+import { authService, readStoredSession } from './services/authService';
+import {
+  getDefaultHomeRoute,
+  hasHrPortalAccess,
+  hasManagementAccess,
+  type AuthSession,
+} from './types/auth';
 
-function App() {
-  const [count, setCount] = useState(0)
+export function App() {
+  const [session, setSession] = useState<AuthSession | null>(() => readStoredSession());
+
+  const handleLogout = async () => {
+    await authService.logout();
+    setSession(null);
+  };
+
+  const homeRouteForSession = (current: AuthSession | null): string => {
+    if (!current) return '/login';
+    return getDefaultHomeRoute(current.user.portalRole);
+  };
+
+  const renderProtected = (element: ReactNode, fullBleed = false) => {
+    if (!session) {
+      return <Navigate to="/login" replace />;
+    }
+    if (!hasHrPortalAccess(session.user.portalRole)) {
+      return <Navigate to={getDefaultHomeRoute(session.user.portalRole)} replace />;
+    }
+    return (
+      <AppLayout user={session.user} onLogout={handleLogout} fullBleed={fullBleed}>
+        {element}
+      </AppLayout>
+    );
+  };
+
+  const renderManagerProtected = (element: ReactNode) => {
+    if (!session) {
+      return <Navigate to="/login" replace />;
+    }
+    if (!hasManagementAccess(session.user.portalRole)) {
+      return <Navigate to="/employee" replace />;
+    }
+    return (
+      <ManagerLayout user={session.user} onLogout={handleLogout}>
+        {element}
+      </ManagerLayout>
+    );
+  };
+
+  const renderEmployeeProtected = (element: ReactNode) => {
+    if (!session) {
+      return <Navigate to="/login" replace />;
+    }
+    return (
+      <EmployeeLayout user={session.user} onLogout={handleLogout}>
+        {element}
+      </EmployeeLayout>
+    );
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            session ? (
+              <Navigate to={homeRouteForSession(session)} replace />
+            ) : (
+              <LoginPage onLoginSuccess={setSession} />
+            )
+          }
+        />
 
-      <div className="ticks"></div>
+        {/* HR / Admin Portal Routes (preserved 100%) */}
+        <Route path="/dashboard" element={renderProtected(<DashboardPage />)} />
+        <Route path="/employees" element={renderProtected(<EmployeesPage />, true)} />
+        <Route
+          path="/employees/contracts"
+          element={renderProtected(<ContractsPage />, true)}
+        />
+        <Route
+          path="/employees/accounts"
+          element={renderProtected(<AccountsPage />, true)}
+        />
+        <Route
+          path="/employees/:employeeId"
+          element={renderProtected(<EmployeeProfilePage />, true)}
+        />
+        <Route
+          path="/requests"
+          element={renderProtected(
+            <RequestsPage currentUserName={session?.user.fullName ?? 'User 1'} />,
+          )}
+        />
+        <Route
+          path="/attendance"
+          element={renderProtected(<WorkSchedulePage />, true)}
+        />
+        <Route
+          path="/attendance/logs"
+          element={renderProtected(<AttendanceLogsPage />, true)}
+        />
+        <Route
+          path="/attendance/timesheet"
+          element={renderProtected(<TimesheetPage />, true)}
+        />
+        <Route path="/payroll" element={renderProtected(<PayrollPage />, true)} />
+        <Route
+          path="/payroll/history"
+          element={renderProtected(<PayrollHistoryPage />, true)}
+        />
+        <Route
+          path="/payroll/payslips"
+          element={renderProtected(<PayslipsPage />, true)}
+        />
+        <Route
+          path="/settings"
+          element={renderProtected(
+            session ? <SettingsPage currentUser={session.user} /> : null,
+          )}
+        />
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        {/* Manager Portal Routes (MANAGER / HR / DIRECTOR) */}
+        <Route
+          path="/manager"
+          element={<Navigate to="/manager/approvals" replace />}
+        />
+        <Route
+          path="/manager/approvals"
+          element={renderManagerProtected(
+            <ManagerApprovalsPage user={session?.user ?? null} />,
+          )}
+        />
+        <Route
+          path="/manager/employees"
+          element={renderManagerProtected(
+            <ManagerEmployeesPage user={session?.user ?? null} />,
+          )}
+        />
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        {/* Employee Portal Routes (accessible to EMPLOYEE, MANAGER, HR, DIRECTOR) */}
+        <Route
+          path="/employee"
+          element={renderEmployeeProtected(<EmployeeHomePage />)}
+        />
+        <Route
+          path="/employee/attendance"
+          element={renderEmployeeProtected(<EmployeeAttendancePage view="clock" />)}
+        />
+        <Route
+          path="/employee/attendance/schedule"
+          element={renderEmployeeProtected(<EmployeeAttendancePage view="schedule" />)}
+        />
+        <Route
+          path="/employee/attendance/history"
+          element={renderEmployeeProtected(<EmployeeAttendancePage view="history" />)}
+        />
+        <Route
+          path="/employee/attendance/timesheet"
+          element={renderEmployeeProtected(<EmployeeAttendancePage view="timesheet" />)}
+        />
+        <Route
+          path="/employee/requests"
+          element={renderEmployeeProtected(<EmployeeRequestsPage mode="list" />)}
+        />
+        <Route
+          path="/employee/requests/new"
+          element={renderEmployeeProtected(<EmployeeRequestsPage mode="create" />)}
+        />
+        <Route
+          path="/employee/profile"
+          element={renderEmployeeProtected(
+            <EmployeeProfilePortalPage section="personal" onLogout={handleLogout} />,
+          )}
+        />
+        <Route
+          path="/employee/profile/work"
+          element={renderEmployeeProtected(
+            <EmployeeProfilePortalPage section="work" onLogout={handleLogout} />,
+          )}
+        />
+        <Route
+          path="/employee/profile/contract"
+          element={renderEmployeeProtected(
+            <EmployeeProfilePortalPage section="contract" onLogout={handleLogout} />,
+          )}
+        />
+        <Route
+          path="/employee/profile/leave"
+          element={renderEmployeeProtected(
+            <EmployeeProfilePortalPage section="leave" onLogout={handleLogout} />,
+          )}
+        />
+        <Route
+          path="/employee/profile/security"
+          element={renderEmployeeProtected(
+            <EmployeeProfilePortalPage section="security" onLogout={handleLogout} />,
+          )}
+        />
+        <Route
+          path="/employee/payslips"
+          element={renderEmployeeProtected(<EmployeePayslipPage />)}
+        />
+        <Route
+          path="/employee/notifications"
+          element={renderEmployeeProtected(<EmployeeNotificationsPage />)}
+        />
+
+        <Route
+          path="*"
+          element={<Navigate to={homeRouteForSession(session)} replace />}
+        />
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
-export default App
+export default App;

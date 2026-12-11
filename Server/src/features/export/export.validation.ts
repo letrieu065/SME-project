@@ -5,14 +5,59 @@
  */
 
 import { ExportPeriodQueryDto, PayslipPdfParamsDto } from './export.types';
-import { ValidationResult } from '../../types';
+import { FieldError, ValidationResult } from '../../types';
+
+const PERIOD_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export const validateExportQuery = (query: any): ValidationResult<ExportPeriodQueryDto> => {
-  // TODO: Kiểm tra thang (1-12) và nam
-  throw new Error('Method not implemented.');
+  const errors: FieldError[] = [];
+
+  const thang = Number.parseInt(query?.thang, 10);
+  const nam = Number.parseInt(query?.nam, 10);
+
+  if (Number.isNaN(thang) || thang < 1 || thang > 12) {
+    errors.push({ field: 'thang', message: 'Tháng phải là số nguyên từ 1 đến 12' });
+  }
+
+  if (Number.isNaN(nam) || nam < 2000 || nam > 2100) {
+    errors.push({ field: 'nam', message: 'Năm không hợp lệ (2000 - 2100)' });
+  }
+
+  if (errors.length > 0) {
+    return { isValid: false, errors };
+  }
+
+  return {
+    isValid: true,
+    sanitizedData: { thang, nam },
+    errors: [],
+  };
 };
 
 export const validatePayslipPdfParams = (maNV: string, kiLuong: string): ValidationResult<PayslipPdfParamsDto> => {
-  // TODO: Kiểm tra maNV và kiLuong
-  throw new Error('Method not implemented.');
+  const errors: FieldError[] = [];
+
+  const trimmedMaNV = typeof maNV === 'string' ? maNV.trim() : '';
+  const trimmedKiLuong = typeof kiLuong === 'string' ? kiLuong.trim() : '';
+
+  if (!trimmedMaNV) {
+    errors.push({ field: 'maNV', message: 'Mã nhân viên không được để trống' });
+  }
+
+  if (!trimmedKiLuong || !PERIOD_REGEX.test(trimmedKiLuong)) {
+    errors.push({ field: 'kiLuong', message: 'Kỳ lương phải đúng định dạng YYYY-MM' });
+  }
+
+  if (errors.length > 0) {
+    return { isValid: false, errors };
+  }
+
+  return {
+    isValid: true,
+    sanitizedData: {
+      maNV: trimmedMaNV,
+      kiLuong: trimmedKiLuong,
+    },
+    errors: [],
+  };
 };

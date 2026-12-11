@@ -1,0 +1,31 @@
+import { MOCK_NOTIFICATIONS } from '../data/notificationsMock';
+import type { ApiResponse } from '../types/common';
+import type { NotificationItem } from '../types/notification';
+import { apiClient, isMockMode, mockDelay } from './apiClient';
+
+let mockNotificationStore: NotificationItem[] = structuredClone(MOCK_NOTIFICATIONS);
+
+export const notificationService = {
+  async getNotifications(): Promise<NotificationItem[]> {
+    if (isMockMode) {
+      return mockDelay(mockNotificationStore, 280);
+    }
+    const res = await apiClient.get<ApiResponse<NotificationItem[]>>('/notifications');
+    return res.data;
+  },
+
+  async markAllAsRead(): Promise<NotificationItem[]> {
+    if (isMockMode) {
+      mockNotificationStore = mockNotificationStore.map((item) => ({
+        ...item,
+        isRead: true,
+      }));
+      return mockDelay(mockNotificationStore, 200);
+    }
+    const res = await apiClient.patch<ApiResponse<NotificationItem[]>, Record<string, never>>(
+      '/notifications/read-all',
+      {},
+    );
+    return res.data;
+  },
+};

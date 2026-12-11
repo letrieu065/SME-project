@@ -5,35 +5,78 @@
  */
 
 import { Response, NextFunction } from 'express';
-import { AuthenticatedRequest } from '../types';
+import jwt from 'jsonwebtoken';
+import { AuthenticatedRequest, JwtUserPayload, Role } from '../types';
+import { AppError } from '../utils/app-error.util';
 
 /**
  * Middleware xác thực Access Token từ Header Authorization.
- *
- * Bản chất kiến trúc & An ninh:
- * - Chuẩn tham chiếu: RFC 6750 (Bearer Token), RFC 7519 (JWT).
- * - Kiểm tra sự tồn tại của header `Authorization` với định dạng `Bearer <token>`.
- * - Giải mã và xác thực tính hợp lệ của chữ ký điện tử (Signature) bằng JWT_SECRET.
- * - Kiểm tra thời hạn hiệu lực của token (iat, exp).
- * - Nạp payload định danh vào `req.user` ({ sub, email, maPB, roles }).
- * - Xử lý mã lỗi: 401 Unauthorized nếu token thiếu, sai định dạng, hết hạn hoặc sai chữ ký.
- *
- * @param req - AuthenticatedRequest (mở rộng Express Request chứa user)
- * @param res - Express Response object
- * @param next - Express NextFunction callback
- * @returns void
  */
 export const authenticate = (
   req: AuthenticatedRequest,
-  res: Response,
+  _res: Response,
   next: NextFunction
 ): void => {
-  // TODO: Trích xuất header Authorization từ req.headers
-  // TODO: Kiểm tra định dạng chuỗi: bắt đầu bằng tiền tố 'Bearer '
-  // TODO: Tách lấy accessToken từ chuỗi Bearer
-  // TODO: Sử dụng jwt.verify() với process.env.JWT_SECRET để giải mã token
-  // TODO: Gán thông tin người dùng được giải mã vào req.user (sub, email, maPB, roles)
-  // TODO: Bắt các ngoại lệ TokenExpiredError hoặc JsonWebTokenError và trả về HTTP 401 Unauthorized
-  // TODO: Gọi next() nếu token hợp lệ để chuyển tiếp sang middleware/controller tiếp theo
-  throw new Error('Method not implemented.');
+  try {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      throw new AppError(401, 'Yêu cầu thiếu token xác thực hoặc sai định dạng Bearer.');
+    }
+
+    const accessToken = authHeader.split(' ')[1]?.trim();
+    if (!accessToken) {
+      throw new AppError(401, 'Access token không được để trống.');
+    }
+
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) {
+      throw new AppError(500, 'Lỗi cấu hình máy chủ: thiếu JWT_SECRET.');
+    }
+
+    const decoded = jwt.verify(accessToken, jwtSecret);
+
+    if (typeof decoded === 'string' || !decoded.sub) {
+      throw new AppError(401, 'Nội dung token không hợp lệ.');
+    }
+
+    req.user = {
+      sub: decoded.sub,
+      email: decoded.email,
+      maPB: decoded.maPB,
+      roles: decoded.roles,
+    } as JwtUserPayload;
+
+    next();
+  } catch (error) {
+    if (error instanceof jwt.TokenExpiredError) {
+      next(new AppError(401, 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'));
+      return;
+    }
+
+    if (error instanceof jwt.JsonWebTokenError) {
+      next(new AppError(401, 'Token xác thực không hợp lệ hoặc đã bị chỉnh sửa.'));
+      return;
+    }
+
+    next(error);
+  }
+};
+
+/**
+ * Middleware phân quyền (RBAC) dựa trên danh sách vai trò trong req.user.roles.
+ * Luôn đặt SAU middleware `authenticate`.
+ */
+export const authorize = (...allowedRoles: Role[]) => {
+  return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {
+    const userRoles = req.user?.roles || [];
+
+    const hasPermission = allowedRoles.some((role) => userRoles.includes(role));
+    if (!hasPermission) {
+      next(new AppError(403, 'Bạn không có quyền truy cập chức năng này.'));
+      return;
+    }
+
+    next();
+  };
 };

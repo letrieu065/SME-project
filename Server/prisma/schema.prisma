@@ -1,0 +1,329 @@
+// ============================================================================
+// HỆ THỐNG QUẢN LÝ NHÂN SỰ & CHẤM CÔNG SME — SCHEMA CỐT LÕI (8 BẢNG)
+// Tham chiếu: docs/DATABASE_DESIGN.md + API_CHUC_NANG.md (PostgreSQL 16 + Prisma ORM 7)
+// Lưu ý: Doanh nghiệp 1 cơ sở duy nhất -> bỏ bảng DiaDiem (cấu hình GPS ở Backend),
+//        tách bảng TaiKhoan (1-1 với NhanVien) để quản lý mật khẩu, OTP & khóa brute-force.
+// ============================================================================
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// 1. ĐỊNH NGHĨA 12 KIỂU LIỆT KÊ (POSTGRESQL ENUM TYPES)
+// ============================================================================
+
+enum Role {
+  EMPLOYEE
+  MANAGER
+  HR
+  DIRECTOR
+  ADMIN
+
+  @@map("role_enum")
+}
+
+enum Gender {
+  NAM
+  NU
+  KHAC
+
+  @@map("gender_enum")
+}
+
+enum EmployeeStatus {
+  DANG_LAM_VIEC
+  DA_NGHI_VIEC
+
+  @@map("employee_status_enum")
+}
+
+enum AccountStatus {
+  HOAT_DONG
+  BI_KHOA
+
+  @@map("account_status_enum")
+}
+
+enum ContractType {
+  THU_VIEC
+  XAC_DINH_THOI_HAN
+  KHONG_XAC_DINH_THOI_HAN
+
+  @@map("contract_type_enum")
+}
+
+enum ContractStatus {
+  HIEU_LUC
+  HET_HAN
+  DA_HUY
+
+  @@map("contract_status_enum")
+}
+
+enum RequestType {
+  NGHI_PHEP_NAM
+  NGHI_OM
+  XIN_DI_MUON_VE_SOM
+  LAM_THEM_GIO_OT
+  GIAI_TRINH_QUEN_CHAM_CONG
+
+  @@map("request_type_enum")
+}
+
+enum RequestStatus {
+  CHO_DUYET
+  DA_DUYET
+  TU_CHOI
+
+  @@map("request_status_enum")
+}
+
+enum LeaveShift {
+  CA_NGAY
+  BUOI_SANG
+  BUOI_CHIEU
+
+  @@map("leave_shift_enum")
+}
+
+enum AttendanceStatus {
+  HOP_LE
+  SAI_VI_TRI
+  CONG_LOI
+  NGHI_CO_PHEP
+  VANG_KHONG_PHEP
+
+  @@map("attendance_status_enum")
+}
+
+enum PeriodStatus {
+  MO
+  DA_KHOA
+
+  @@map("period_status_enum")
+}
+
+enum PayrollStatus {
+  NHAP
+  DA_DUYET
+  DA_CHI_TRA
+
+  @@map("payroll_status_enum")
+}
+
+// ============================================================================
+// 2. BẢNG PHÒNG BAN
+// ============================================================================
+
+model PhongBan {
+  maPB            String  @id @map("ma_pb") @db.VarChar(20)
+  tenPB           String  @unique @map("ten_pb") @db.VarChar(100)
+  truongPhongMaNV String? @unique @map("truong_phong_ma_nv") @db.VarChar(20)
+  moTa            String? @map("mo_ta") @db.Text
+
+  truongPhong NhanVien?  @relation("TruongPhong", fields: [truongPhongMaNV], references: [maNV], onUpdate: Cascade, onDelete: SetNull, map: "fk_phongban_truongphong")
+  nhanViens   NhanVien[] @relation("NhanVienPhongBan")
+
+  @@map("phong_ban")
+}
+
+// ============================================================================
+// 3. BẢNG NHÂN VIÊN & TÀI KHOẢN (1 - 1)
+// ============================================================================
+
+model NhanVien {
+  maNV            String         @id @map("ma_nv") @db.VarChar(20)
+  ten             String         @map("ten") @db.VarChar(100)
+  cccd            String         @unique @map("cccd") @db.VarChar(12)
+  mail            String         @unique @map("mail") @db.VarChar(150)
+  vaiTro          Role           @default(EMPLOYEE) @map("vai_tro")
+  diaChi          String         @map("dia_chi") @db.VarChar(255)
+  gioiTinh        Gender         @map("gioi_tinh")
+  ngaySinh        DateTime       @map("ngay_sinh") @db.Date
+  soDienThoai     String         @map("so_dien_thoai") @db.VarChar(15)
+  anhDaiDien      String?        @map("anh_dai_dien") @db.VarChar(255)
+  chucVu          String         @default("Nhân viên") @map("chuc_vu") @db.VarChar(100)
+  ngayVaoLam      DateTime       @map("ngay_vao_lam") @db.Date
+  soPhepNamConLai Decimal        @default(12.0) @map("so_phep_nam_con_lai") @db.Decimal(4, 1)
+  soNguoiPhuThuoc Int            @default(0) @map("so_nguoi_phu_thuoc") @db.Integer
+  trangThai       EmployeeStatus @default(DANG_LAM_VIEC) @map("trang_thai")
+  maPB            String         @map("ma_pb") @db.VarChar(20)
+
+  phongBan       PhongBan   @relation("NhanVienPhongBan", fields: [maPB], references: [maPB], onUpdate: Cascade, onDelete: Restrict)
+  phongBanQuanLy PhongBan?  @relation("TruongPhong")
+  taiKhoan       TaiKhoan?
+  hopDongs       HopDong[]
+  chamCongs      ChamCong[]
+  donsGui        Don[]      @relation("NguoiGuiDon")
+  donsDuyet      Don[]      @relation("NguoiDuyetDon")
+  kiCongsChot    KiCong[]   @relation("NguoiChotKiCong")
+  luongsNhan     Luong[]    @relation("NhanVienNhanLuong")
+  luongsTinh     Luong[]    @relation("NguoiTinhLuong")
+  luongsDuyet    Luong[]    @relation("NguoiDuyetLuong")
+
+  @@index([maPB, trangThai], map: "idx_nhanvien_mapb_trangthai")
+  @@index([ten], map: "idx_nhanvien_ten")
+  @@map("nhan_vien")
+}
+
+model TaiKhoan {
+  maNV              String        @id @map("ma_nv") @db.VarChar(20)
+  password          String        @map("password") @db.VarChar(255)
+  trangThai         AccountStatus @default(HOAT_DONG) @map("trang_thai")
+  soLanDangNhapSai  Int           @default(0) @map("so_lan_dang_nhap_sai") @db.Integer
+  maOTP             String?       @map("ma_otp") @db.VarChar(64)
+  thoiGianHetHanOTP DateTime?     @map("thoi_gian_het_han_otp") @db.Timestamptz
+  ngayCapNhat       DateTime      @default(now()) @updatedAt @map("ngay_cap_nhat") @db.Timestamptz
+
+  nhanVien NhanVien @relation(fields: [maNV], references: [maNV], onUpdate: Cascade, onDelete: Cascade)
+
+  @@map("tai_khoan")
+}
+
+// ============================================================================
+// 4. BẢNG HỢP ĐỒNG LAO ĐỘNG
+// ============================================================================
+
+model HopDong {
+  maHopDong   String         @id @map("ma_hop_dong") @db.VarChar(30)
+  maNV        String         @map("ma_nv") @db.VarChar(20)
+  loai        ContractType   @map("loai")
+  ngayBatDau  DateTime       @map("ngay_bat_dau") @db.Date
+  ngayKetThuc DateTime?      @map("ngay_ket_thuc") @db.Date
+  luongCoBan  Decimal        @map("luong_co_ban") @db.Decimal(15, 2)
+  phuCap      Decimal        @default(0.00) @map("phu_cap") @db.Decimal(15, 2)
+  trangThai   ContractStatus @default(HIEU_LUC) @map("trang_thai")
+
+  nhanVien NhanVien @relation(fields: [maNV], references: [maNV], onUpdate: Cascade, onDelete: Restrict)
+  luongs   Luong[]
+
+  @@unique([maNV], where: { trangThai: "HIEU_LUC" }, map: "uq_hopdong_hieu_luc_per_nv")
+  @@index([maNV, trangThai, ngayBatDau], map: "idx_hopdong_manv_trangthai")
+  @@map("hop_dong")
+}
+
+// ============================================================================
+// 5. BẢNG KỲ CÔNG, CHẤM CÔNG & ĐƠN TỪ
+// ============================================================================
+
+model KiCong {
+  maKiCong      String       @id @map("ma_ki_cong") @db.VarChar(7)
+  thang         Int          @map("thang") @db.SmallInt
+  nam           Int          @map("nam") @db.SmallInt
+  ngayBatDau    DateTime     @map("ngay_bat_dau") @db.Date
+  ngayKetThuc   DateTime     @map("ngay_ket_thuc") @db.Date
+  soCongChuan   Decimal      @default(22.0) @map("so_cong_chuan") @db.Decimal(4, 1)
+  trangThai     PeriodStatus @default(MO) @map("trang_thai")
+  nguoiChotMaNV String?      @map("nguoi_chot_ma_nv") @db.VarChar(20)
+  thoiGianChot  DateTime?    @map("thoi_gian_chot") @db.Timestamptz
+
+  nguoiChot NhanVien?  @relation("NguoiChotKiCong", fields: [nguoiChotMaNV], references: [maNV], onUpdate: Cascade, onDelete: SetNull)
+  chamCongs ChamCong[]
+  luongs    Luong[]
+
+  @@unique([thang, nam])
+  @@map("ki_cong")
+}
+
+model ChamCong {
+  maChamCong         String            @id @map("ma_cham_cong") @db.VarChar(30)
+  maNV               String            @map("ma_nv") @db.VarChar(20)
+  maKiCong           String            @map("ma_ki_cong") @db.VarChar(7)
+  ngayLamViec        DateTime          @map("ngay_lam_viec") @db.Date
+  checkinTime        DateTime?         @map("checkin_time") @db.Timestamptz
+  checkOutTime       DateTime?         @map("checkout_time") @db.Timestamptz
+  khoangCachCheckIn  Decimal?          @map("khoang_cach_checkin") @db.Decimal(10, 2)
+  trangThaiCheckIn   AttendanceStatus? @map("trang_thai_checkin")
+  khoangCachCheckOut Decimal?          @map("khoang_cach_checkout") @db.Decimal(10, 2)
+  trangThaiCheckOut  AttendanceStatus? @map("trang_thai_checkout")
+  soGioLamViec      Decimal           @default(0.00) @map("so_gio_lam_viec") @db.Decimal(5, 2)
+  soCong             Decimal           @default(0.0) @map("so_cong") @db.Decimal(3, 1)
+  ot                 Decimal           @default(0.00) @map("ot") @db.Decimal(4, 2)
+  isDiMuon           Boolean           @default(false) @map("is_di_muon")
+  isVeSom            Boolean           @default(false) @map("is_ve_som")
+  trangThai          AttendanceStatus  @default(HOP_LE) @map("trang_thai")
+  ghiChu             String?           @map("ghi_chu") @db.Text
+
+  nhanVien NhanVien @relation(fields: [maNV], references: [maNV], onUpdate: Cascade, onDelete: Restrict)
+  kiCong   KiCong   @relation(fields: [maKiCong], references: [maKiCong], onUpdate: Cascade, onDelete: Restrict)
+  dons     Don[]
+
+  @@unique([maNV, ngayLamViec])
+  @@index([maKiCong, maNV], map: "idx_chamcong_makicong_manv")
+  @@index([maKiCong, trangThai], map: "idx_chamcong_makicong_trangthai")
+  @@map("cham_cong")
+}
+
+model Don {
+  maDon        String        @id @map("ma_don") @db.VarChar(30)
+  maNV         String        @map("ma_nv") @db.VarChar(20)
+  loai         RequestType   @map("loai")
+  ngayGui      DateTime      @default(now()) @map("ngay_gui") @db.Timestamptz
+  ngayBatDau   DateTime      @map("ngay_bat_dau") @db.Date
+  ngayKetThuc  DateTime      @map("ngay_ket_thuc") @db.Date
+  buoiNghi     LeaveShift    @default(CA_NGAY) @map("buoi_nghi")
+  soNgayNghi   Decimal       @default(0.0) @map("so_ngay_nghi") @db.Decimal(4, 1)
+  soGioOT      Decimal       @default(0.0) @map("so_gio_ot") @db.Decimal(4, 1)
+  lyDo         String        @map("ly_do") @db.Text
+  anhMinhChung String?       @map("anh_minh_chung") @db.VarChar(255)
+  trangThai    RequestStatus @default(CHO_DUYET) @map("trang_thai")
+  maNguoiDuyet String?       @map("ma_nguoi_duyet") @db.VarChar(20)
+  lyDoTuChoi   String?       @map("ly_do_tu_choi") @db.Text
+  ngayDuyet    DateTime?     @map("ngay_duyet") @db.Timestamptz
+  maChamCong   String?       @map("ma_cham_cong") @db.VarChar(30)
+
+  nhanVien   NhanVien  @relation("NguoiGuiDon", fields: [maNV], references: [maNV], onUpdate: Cascade, onDelete: Restrict)
+  nguoiDuyet NhanVien? @relation("NguoiDuyetDon", fields: [maNguoiDuyet], references: [maNV], onUpdate: Cascade, onDelete: SetNull)
+  chamCong   ChamCong? @relation(fields: [maChamCong], references: [maChamCong], onUpdate: Cascade, onDelete: SetNull)
+
+  @@index([trangThai, maNV], map: "idx_don_trangthai_manv")
+  @@index([maNV, ngayBatDau, ngayKetThuc], map: "idx_don_manv_ngay")
+  @@map("don")
+}
+
+// ============================================================================
+// 6. BẢNG LƯƠNG (KHÓA KÉP + SNAPSHOT)
+// ============================================================================
+
+model Luong {
+  maNV             String        @map("ma_nv") @db.VarChar(20)
+  kiLuong          String        @map("ki_luong") @db.VarChar(7)
+  maHopDong        String        @map("ma_hop_dong") @db.VarChar(30)
+  congChuan        Decimal       @map("cong_chuan") @db.Decimal(4, 1)
+  tongSoCong       Decimal       @map("tong_so_cong") @db.Decimal(5, 2)
+  tongGioOT        Decimal       @default(0.00) @map("tong_gio_ot") @db.Decimal(5, 2)
+  soNguoiPhuThuoc  Int           @default(0) @map("so_nguoi_phu_thuoc") @db.Integer
+  luongCoBan       Decimal       @map("luong_co_ban") @db.Decimal(15, 2)
+  phuCap           Decimal       @default(0.00) @map("phu_cap") @db.Decimal(15, 2)
+  luongThoiGian    Decimal       @map("luong_thoi_gian") @db.Decimal(15, 2)
+  luongOT          Decimal       @default(0.00) @map("luong_ot") @db.Decimal(15, 2)
+  tongThuNhapGross Decimal       @map("tong_thu_nhap_gross") @db.Decimal(15, 2)
+  baoHiem          Decimal       @map("bao_hiem") @db.Decimal(15, 2)
+  giamTruGiaCanh   Decimal       @map("giam_tru_gia_canh") @db.Decimal(15, 2)
+  thuNhapTinhThue  Decimal       @default(0.00) @map("thu_nhap_tinh_thue") @db.Decimal(15, 2)
+  thue             Decimal       @default(0.00) @map("thue") @db.Decimal(15, 2)
+  luongThucNhan    Decimal       @map("luong_thuc_nhan") @db.Decimal(15, 2)
+  trangThai        PayrollStatus @default(NHAP) @map("trang_thai")
+  nguoiTinhMaNV    String?       @map("nguoi_tinh_ma_nv") @db.VarChar(20)
+  nguoiDuyetMaNV   String?       @map("nguoi_duyet_ma_nv") @db.VarChar(20)
+  ngayTinh         DateTime      @default(now()) @map("ngay_tinh") @db.Timestamptz
+  ngayDuyet        DateTime?     @map("ngay_duyet") @db.Timestamptz
+
+  nhanVien   NhanVien  @relation("NhanVienNhanLuong", fields: [maNV], references: [maNV], onUpdate: Cascade, onDelete: Restrict)
+  kiCong     KiCong    @relation(fields: [kiLuong], references: [maKiCong], onUpdate: Cascade, onDelete: Restrict)
+  hopDong    HopDong   @relation(fields: [maHopDong], references: [maHopDong], onUpdate: Cascade, onDelete: Restrict)
+  nguoiTinh  NhanVien? @relation("NguoiTinhLuong", fields: [nguoiTinhMaNV], references: [maNV], onUpdate: Cascade, onDelete: SetNull)
+  nguoiDuyet NhanVien? @relation("NguoiDuyetLuong", fields: [nguoiDuyetMaNV], references: [maNV], onUpdate: Cascade, onDelete: SetNull)
+
+  @@id([maNV, kiLuong])
+  @@index([kiLuong, trangThai], map: "idx_luong_kiluong_trangthai")
+  @@map("luong")
+}

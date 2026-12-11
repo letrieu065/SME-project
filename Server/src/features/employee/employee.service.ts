@@ -4,6 +4,9 @@
  * @module features/employee/service
  */
 
+import bcrypt from 'bcrypt';
+import prisma from '../../config/prisma';
+import { AppError } from '../../utils/app-error.util';
 import {
   CreateEmployeeDto,
   UpdateMyProfileDto,
@@ -11,34 +14,205 @@ import {
   EmployeeResponse,
   PaginatedEmployeesResponse,
 } from './employee.types';
-import { JwtUserPayload } from '../../types';
+import { JwtUserPayload, Role } from '../../types';
+
+const BCRYPT_SALT_ROUNDS = 10;
+
+const mapToEmployeeResponse = (record: any): EmployeeResponse => ({
+  maNV: record.maNV,
+  ten: record.ten,
+  mail: record.mail,
+  soDienThoai: record.soDienThoai,
+  diaChi: record.diaChi,
+  gioiTinh: record.gioiTinh,
+  ngaySinh: record.ngaySinh instanceof Date ? record.ngaySinh.toISOString() : record.ngaySinh,
+  ngayVaoLam: record.ngayVaoLam instanceof Date ? record.ngayVaoLam.toISOString() : record.ngayVaoLam,
+  soPhepNamConLai: Number(record.soPhepNamConLai),
+  soNguoiPhuThuoc: record.soNguoiPhuThuoc,
+  maPB: record.maPB,
+  tenPB: record.phongBan?.tenPB,
+  trangThai: record.trangThai,
+  roles: record.vaiTro ? [record.vaiTro] : [],
+});
 
 export const getAllEmployees = async (
   queryParams: GetEmployeesQueryDto,
   currentUser: JwtUserPayload
 ): Promise<PaginatedEmployeesResponse> => {
-  // TODO: HR/ADMIN xem tất cả; MANAGER tự động chèn where.maPB = currentUser.maPB
-  // TODO: Lọc theo keyword, trangThai và phân trang
-  throw new Error('Method not implemented.');
+  const page = queryParams.page ?? 1;
+  const limit = queryParams.limit ?? 10;
+  const skip = (page - 1) * limit;
+
+  const where: Record<string, any> = {};
+
+  // HR/ADMIN xem tất cả; MANAGER tự động chèn where.maPB = currentUser.maPB
+  const isHrOrAdmin = currentUser.roles.includes('HR') || currentUser.roles.includes('ADMIN');
+  if (!isHrOrAdmin && currentUser.roles.includes('MANAGER')) {
+    where.maPB = currentUser.maPB;
+  } else if (queryParams.maPB) {
+    where.maPB = queryParams.maPB;
+  }
+
+  // Lọc theo trangThai
+  if (queryParams.trangThai) {
+    where.trangThai = queryParams.trangThai;
+  }
+
+  // Lọc theo keyword
+  if (queryParams.keyword) {
+    where.OR = [
+      { maNV: { contains: queryParams.keyword, mode: 'insensitive' } },
+      { ten: { contains: queryParams.keyword, mode: 'insensitive' } },
+      { mail: { contains: queryParams.keyword, mode: 'insensitive' } },
+      { soDienThoai: { contains: queryParams.keyword, mode: 'insensitive' } },
+    ];
+  }
+
+  const [records, total] = await Promise.all([
+    prisma.nhanVien.findMany({
+      where,
+      skip,
+      take: limit,
+      include: {
+        phongBan: { select: { tenPB: true } },
+      },
+      orderBy: { ngayVaoLam: 'desc' },
+    }),
+    prisma.nhanVien.count({ where }),
+  ]);
+
+  return {
+    employees: records.map(mapToEmployeeResponse),
+    pagination: {
+      page,
+      limit,
+      totalRecords: total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const getEmployeeById = async (
   maNV: string,
   currentUser: JwtUserPayload
 ): Promise<EmployeeResponse> => {
-  // TODO: Truy vấn hồ sơ nhân viên, kiểm tra quyền xem (BOLA)
-  throw new Error('Method not implemented.');
+  const employee = await prisma.nhanVien.findUnique({
+    where: { maNV },
+    include: {
+      phongBan: { select: { tenPB: true } },
+    },
+  });
+
+  if (!employee) {
+    throw new AppError(404, 'Không tìm thấy hồ sơ nhân viên');
+  }
+
+  // Kiểm tra quyền xem (BOLA)
+  const isHrOrAdmin = currentUser.roles.includes('HR') || currentUser.roles.includes('ADMIN');
+  const isManagerOfSameDept =
+    currentUser.roles.includes('MANAGER') && employee.maPB === currentUser.maPB;
+  const isOwner = employee.maNV === currentUser.sub;
+
+  if (!isHrOrAdmin && !isManagerOfSameDept && !isOwner) {
+    throw new AppError(403, 'Bạn không có quyền xem hồ sơ nhân viên này');
+  }
+
+  return mapToEmployeeResponse(employee);
 };
 
 export const createEmployee = async (employeeData: CreateEmployeeDto): Promise<EmployeeResponse> => {
-  // TODO: Chạy ACID Transaction: Kiểm tra trùng lặp -> Tạo NhanVien -> Tạo TaiKhoan Bcrypt -> Gán Role
-  throw new Error('Method not implemented.');
+  const vaiTro: Role =
+    employeeData.roles && employeeData.roles.length > 0 ? employeeData.roles[0] : 'EMPLOYEE';
+
+  const hashedPassword = await bcrypt.hash(employeeData.cccd, BCRYPT_SALT_ROUNDS);
+
+  const createdEmployee = await prisma.$transaction(async (tx) => {
+    // 1. Kiểm tra trùng lặp
+    const existingEmployee = await tx.nhanVien.findFirst({
+      where: {
+        OR: [
+          { maNV: employeeData.maNV },
+          { cccd: employeeData.cccd },
+          { mail: employeeData.mail },
+        ],
+      },
+    });
+
+    if (existingEmployee) {
+      throw new AppError(409, 'Mã nhân viên, CCCD hoặc Email đã tồn tại trong hệ thống');
+    }
+
+    const phongBan = await tx.phongBan.findUnique({
+      where: { maPB: employeeData.maPB },
+    });
+
+    if (!phongBan) {
+      throw new AppError(404, 'Không tìm thấy phòng ban');
+    }
+
+    // 2. Tạo NhanVien
+    const nhanVien = await tx.nhanVien.create({
+      data: {
+        maNV: employeeData.maNV,
+        ten: employeeData.ten,
+        cccd: employeeData.cccd,
+        mail: employeeData.mail,
+        vaiTro,
+        diaChi: employeeData.diaChi,
+        gioiTinh: employeeData.gioiTinh,
+        ngaySinh: new Date(employeeData.ngaySinh),
+        soDienThoai: employeeData.soDienThoai,
+        ngayVaoLam: new Date(employeeData.ngayVaoLam),
+        soPhepNamConLai: employeeData.soPhepNamConLai ?? 12,
+        soNguoiPhuThuoc: employeeData.soNguoiPhuThuoc ?? 0,
+        maPB: employeeData.maPB,
+      },
+    });
+
+    // 3. Tạo TaiKhoan Bcrypt
+    await tx.taiKhoan.create({
+      data: {
+        maNV: nhanVien.maNV,
+        password: hashedPassword,
+      },
+    });
+
+    return tx.nhanVien.findUniqueOrThrow({
+      where: { maNV: nhanVien.maNV },
+      include: {
+        phongBan: { select: { tenPB: true } },
+      },
+    });
+  });
+
+  return mapToEmployeeResponse(createdEmployee);
 };
 
 export const updateMyProfile = async (
   userId: string,
   sanitizedData: UpdateMyProfileDto
 ): Promise<EmployeeResponse> => {
-  // TODO: Cập nhật các trường Whitelist vào bảng NhanVien
-  throw new Error('Method not implemented.');
+  const account = await prisma.taiKhoan.findUnique({
+    where: { maNV: userId },
+    select: { maNV: true },
+  });
+
+  if (!account) {
+    throw new AppError(404, 'Không tìm thấy tài khoản nhân viên');
+  }
+
+  // Cập nhật các trường Whitelist vào bảng NhanVien
+  const updatedEmployee = await prisma.nhanVien.update({
+    where: { maNV: account.maNV },
+    data: {
+      ...(sanitizedData.soDienThoai !== undefined && { soDienThoai: sanitizedData.soDienThoai }),
+      ...(sanitizedData.diaChi !== undefined && { diaChi: sanitizedData.diaChi }),
+      ...(sanitizedData.anhDaiDien !== undefined && { anhDaiDien: sanitizedData.anhDaiDien }),
+    },
+    include: {
+      phongBan: { select: { tenPB: true } },
+    },
+  });
+
+  return mapToEmployeeResponse(updatedEmployee);
 };

@@ -6,24 +6,142 @@
 
 import { CreateContractDto, UpdateContractDto, ContractResponse } from './contract.types';
 import { JwtUserPayload } from '../../types';
+import { prisma } from '../../config/prisma';
+import { AppError } from '../../utils/app-error.util';
+
+const toDateOnly = (dateStr: string): Date => new Date(`${dateStr}T00:00:00.000Z`);
+
+const formatDateOnly = (date: Date): string => date.toISOString().split('T')[0];
+
+const toContractResponse = (record: any): ContractResponse => ({
+  maHopDong: record.maHopDong,
+  maNV: record.maNV,
+  tenNV: record.nhanVien?.ten,
+  loai: record.loai,
+  ngayBatDau: formatDateOnly(record.ngayBatDau),
+  ngayKetThuc: record.ngayKetThuc ? formatDateOnly(record.ngayKetThuc) : null,
+  luongCoBan: Number(record.luongCoBan),
+  phuCap: Number(record.phuCap ?? 0),
+});
 
 export const getAllContracts = async (
   query: any,
   currentUser: JwtUserPayload
 ): Promise<ContractResponse[]> => {
-  // TODO: HR/ADMIN xem tất cả; EMPLOYEE chỉ xem hợp đồng của mình (chống BOLA)
-  throw new Error('Method not implemented.');
+  const isPrivileged =
+    currentUser.roles.includes('HR') || currentUser.roles.includes('ADMIN');
+
+  const whereClause: Record<string, any> = {};
+
+  if (isPrivileged) {
+    // HR/ADMIN được phép xem toàn bộ hoặc lọc theo maNV truyền từ query
+    if (typeof query?.maNV === 'string' && query.maNV.trim()) {
+      whereClause.maNV = query.maNV.trim();
+    }
+  } else {
+    // Nhân viên thường bắt buộc khóa cứng theo `sub` trong JWT (chống BOLA)
+    whereClause.maNV = currentUser.sub;
+  }
+
+  if (typeof query?.loai === 'string' && query.loai.trim()) {
+    whereClause.loai = query.loai.trim();
+  }
+
+  const contracts = await prisma.hopDong.findMany({
+    where: whereClause,
+    include: {
+      nhanVien: {
+        select: { ten: true },
+      },
+    },
+    orderBy: {
+      ngayBatDau: 'desc',
+    },
+  });
+
+  return contracts.map(toContractResponse);
 };
 
-export const createContract = async (contractData: CreateContractDto): Promise<ContractResponse> => {
-  // TODO: Kiểm tra maHopDong duy nhất và tạo bản ghi HopDong
-  throw new Error('Method not implemented.');
+export const createContract = async (
+  contractData: CreateContractDto
+): Promise<ContractResponse> => {
+  // 1. Kiểm tra trùng mã hợp đồng
+  const existingContract = await prisma.hopDong.findUnique({
+    where: { maHopDong: contractData.maHopDong },
+  });
+
+  if (existingContract) {
+    throw new AppError(409, `Mã hợp đồng '${contractData.maHopDong}' đã tồn tại.`);
+  }
+
+  // 2. Kiểm tra nhân viên được ký hợp đồng có tồn tại không
+  const nhanVien = await prisma.nhanVien.findUnique({
+    where: { maNV: contractData.maNV },
+  });
+
+  if (!nhanVien) {
+    throw new AppError(404, `Không tìm thấy nhân viên có mã '${contractData.maNV}'.`);
+  }
+
+  // 3. Tạo bản ghi hợp đồng mới
+  const created = await prisma.hopDong.create({
+    data: {
+      maHopDong: contractData.maHopDong,
+      maNV: contractData.maNV,
+      loai: contractData.loai,
+      ngayBatDau: toDateOnly(contractData.ngayBatDau),
+      ngayKetThuc: contractData.ngayKetThuc ? toDateOnly(contractData.ngayKetThuc) : null,
+      luongCoBan: contractData.luongCoBan,
+      phuCap: contractData.phuCap ?? 0,
+    },
+    include: {
+      nhanVien: {
+        select: { ten: true },
+      },
+    },
+  });
+
+  return toContractResponse(created);
 };
 
 export const updateContract = async (
   contractId: string,
   updateData: UpdateContractDto
 ): Promise<ContractResponse> => {
-  // TODO: Cập nhật hợp đồng trong CSDL
-  throw new Error('Method not implemented.');
+  // 1. Kiểm tra hợp đồng có tồn tại không
+  const existingContract = await prisma.hopDong.findUnique({
+    where: { maHopDong: contractId },
+  });
+
+  if (!existingContract) {
+    throw new AppError(404, `Không tìm thấy hợp đồng '${contractId}'.`);
+  }
+
+  // 2. Đối chiếu ngày kết thúc mới với ngày bắt đầu hiện tại của hợp đồng
+  if (updateData.ngayKetThuc) {
+    const newEndDate = toDateOnly(updateData.ngayKetThuc);
+    if (newEndDate < existingContract.ngayBatDau) {
+      throw new AppError(400, 'Ngày kết thúc không được nhỏ hơn ngày bắt đầu hợp đồng.');
+    }
+  }
+
+  // 3. Cập nhật các trường được gửi lên
+  const updated = await prisma.hopDong.update({
+    where: { maHopDong: contractId },
+    data: {
+      ...(updateData.loai !== undefined && { loai: updateData.loai }),
+      ...(updateData.ngayKetThuc !== undefined && {
+        ngayKetThuc: toDateOnly(updateData.ngayKetThuc),
+      }),
+      ...(updateData.luongCoBan !== undefined && { luongCoBan: updateData.luongCoBan }),
+      ...(updateData.phuCap !== undefined && { phuCap: updateData.phuCap }),
+    },
+    include: {
+      nhanVien: {
+        select: { ten: true },
+      },
+    },
+  });
+
+  return toContractResponse(updated);
 };

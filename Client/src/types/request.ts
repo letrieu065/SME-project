@@ -1,0 +1,71 @@
+export type RequestType =
+  | 'leave'
+  | 'overtime'
+  | 'attendance_explanation'
+  | 'other';
+
+export type RequestStatus = 'pending' | 'approved' | 'rejected';
+
+export type RequestScope = 'all' | 'mine';
+
+export type TimelineTone = 'neutral' | 'pending' | 'approved' | 'rejected';
+
+export interface RequestTimelineStep {
+  id: string;
+  label: string;
+  detail: string;
+  tone: TimelineTone;
+}
+
+export interface RequestRecord {
+  id: string;
+  code: string;
+  employeeId: string;
+  employeeName: string;
+  department?: string;
+  isMine: boolean;
+  type: RequestType;
+  typeLabel: string;
+  submittedDate: string;
+  status: RequestStatus;
+  statusLabel: string;
+  summaryReason: string;
+  timeDetail: string;
+  extraDetailLabel?: string;
+  extraDetailValue?: string;
+  attachmentName?: string;
+  approverName: string;
+  reviewNote?: string;
+  timeline: RequestTimelineStep[];
+}
+
+export interface RequestStats {
+  pending: number;
+  approved: number;
+  rejected: number;
+}
+
+export interface RequestFilterParams {
+  scope: RequestScope;
+  search: string;
+  type: RequestType | 'all';
+  status: RequestStatus | 'all';
+}
+
+export interface CreateRequestPayload {
+  type: RequestType;
+  leaveType?: string;
+  startDate: string;
+  endDate?: string;
+  startTime?: string;
+  endTime?: string;
+  customTitle?: string;
+  reason: string;
+  attachmentName?: string;
+}
+
+export interface ReviewRequestPayload {
+  requestId: string;
+  decision: 'approved' | 'rejected';
+  note?: string;
+}

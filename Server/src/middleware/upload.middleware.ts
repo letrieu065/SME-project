@@ -5,32 +5,58 @@
  */
 
 import { Response, NextFunction } from 'express';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const multer = require('multer');
 import { AuthenticatedRequest } from '../types';
+import { AppError } from '../utils/app-error.util';
+
+const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+]);
+
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: MAX_FILE_SIZE_BYTES,
+  },
+  fileFilter: (_req: any, file: any, cb: any) => {
+    if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
+      cb(new AppError(400, 'Định dạng tệp không hợp lệ. Chỉ chấp nhận JPEG, PNG, WEBP hoặc PDF.'));
+      return;
+    }
+    cb(null, true);
+  },
+}).single('fileMinhChung');
 
 /**
  * Middleware cấu hình tiếp nhận tệp tin đính kèm cho đơn từ (Multer middleware).
- *
- * Bản chất kiến trúc:
- * - Khắc phục lỗi Major #05: Cho phép nộp ảnh minh chứng giấy khám bác sĩ đối với đơn NGHI_OM.
- * - Kiểm tra định dạng tệp tin cho phép: JPEG, PNG, WEBP, PDF.
- * - Giới hạn kích thước tệp tin tối đa: 5MB để tránh quá tải dung lượng lưu trữ và RAM server.
- * - Lưu tệp tin tạm thời vào thư mục uploads/ hoặc buffer trong bộ nhớ trước khi xử lý.
- *
- * @param req - AuthenticatedRequest (chứa file)
- * @param res - Express Response object
- * @param next - Express NextFunction callback
- * @returns void
  */
 export const uploadProofFile = (
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
 ): void => {
-  // TODO: Cấu hình multer storage (diskStorage hoặc memoryStorage)
-  // TODO: Cấu hình fileFilter để lọc mime-type hợp lệ: image/jpeg, image/png, image/webp, application/pdf
-  // TODO: Thiết lập limits: { fileSize: 5 * 1024 * 1024 } (5MB)
-  // TODO: Tiếp nhận single file với field name 'fileMinhChung'
-  // TODO: Bắt các ngoại lệ MulterError (vượt quá dung lượng, sai field) và trả về HTTP 400 Bad Request
-  // TODO: Gán thông tin file vào req.file và gọi next()
-  throw new Error('Method not implemented.');
+  upload(req, res, (err: unknown) => {
+    if (err && typeof err === 'object' && 'name' in err && (err as any).name === 'MulterError') {
+      const multerErr = err as { code?: string; message?: string };
+      if (multerErr.code === 'LIMIT_FILE_SIZE') {
+        next(new AppError(400, 'Kích thước tệp tin vượt quá giới hạn tối đa 5MB.'));
+        return;
+      }
+      next(new AppError(400, `Lỗi tải lên tệp tin: ${multerErr.message ?? 'Không hợp lệ'}`));
+      return;
+    }
+
+    if (err) {
+      next(err);
+      return;
+    }
+
+    next();
+  });
 };

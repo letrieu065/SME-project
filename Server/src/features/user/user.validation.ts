@@ -5,9 +5,32 @@
  */
 
 import { UpdateUserStatusDto } from './user.types';
-import { ValidationResult } from '../../types';
+import { AccountStatus, FieldError, ValidationResult } from '../../types';
+
+const VALID_ACCOUNT_STATUSES: AccountStatus[] = ['HOAT_DONG', 'BI_KHOA'];
 
 export const validateUpdateUserStatus = (data: any): ValidationResult<UpdateUserStatusDto> => {
-  // TODO: Kiểm tra status phải thuộc ['HOAT_DONG', 'BI_KHOA']
-  throw new Error('Method not implemented.');
+  const errors: FieldError[] = [];
+
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return {
+      isValid: false,
+      errors: [{ field: 'body', message: 'Dữ liệu đầu vào không hợp lệ' }],
+    };
+  }
+
+  const status = typeof data.status === 'string' ? (data.status.trim() as AccountStatus) : undefined;
+  if (!status || !VALID_ACCOUNT_STATUSES.includes(status)) {
+    errors.push({ field: 'status', message: 'Trạng thái tài khoản phải là HOAT_DONG hoặc BI_KHOA' });
+  }
+
+  if (errors.length > 0) {
+    return { isValid: false, errors };
+  }
+
+  return {
+    isValid: true,
+    sanitizedData: { status: status! },
+    errors: [],
+  };
 };

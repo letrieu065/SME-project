@@ -5,14 +5,127 @@
  */
 
 import { CreateRequestDto, ReviewRequestDto } from './request.types';
-import { ValidationResult } from '../../types';
+import { FieldError, LeaveShift, RequestType, ValidationResult } from '../../types';
+
+const VALID_REQUEST_TYPES: RequestType[] = [
+  'NGHI_PHEP_NAM',
+  'NGHI_OM',
+  'XIN_DI_MUON_VE_SOM',
+  'LAM_THEM_GIO_OT',
+  'GIAI_TRINH_QUEN_CHAM_CONG',
+];
+
+const VALID_LEAVE_SHIFTS: LeaveShift[] = ['CA_NGAY', 'BUOI_SANG', 'BUOI_CHIEU'];
 
 export const validateCreateRequest = (data: any, file?: any): ValidationResult<CreateRequestDto> => {
-  // TODO: Kiểm tra loai đơn, ngày bắt đầu/kết thúc, file minh chứng cho NGHI_OM, soGioOT cho LAM_THEM_GIO_OT
-  throw new Error('Method not implemented.');
+  const errors: FieldError[] = [];
+
+  if (!data || typeof data !== 'object') {
+    return {
+      isValid: false,
+      errors: [{ field: 'body', message: 'Dữ liệu đầu vào không hợp lệ' }],
+    };
+  }
+
+  const loai = typeof data.loai === 'string' ? (data.loai.trim() as RequestType) : undefined;
+  if (!loai || !VALID_REQUEST_TYPES.includes(loai)) {
+    errors.push({ field: 'loai', message: 'Loại đơn không hợp lệ' });
+  }
+
+  const ngayBatDau = typeof data.ngayBatDau === 'string' ? data.ngayBatDau.trim() : '';
+  const ngayKetThuc = typeof data.ngayKetThuc === 'string' ? data.ngayKetThuc.trim() : '';
+
+  if (!ngayBatDau || Number.isNaN(Date.parse(ngayBatDau))) {
+    errors.push({ field: 'ngayBatDau', message: 'Ngày bắt đầu không hợp lệ' });
+  }
+
+  if (!ngayKetThuc || Number.isNaN(Date.parse(ngayKetThuc))) {
+    errors.push({ field: 'ngayKetThuc', message: 'Ngày kết thúc không hợp lệ' });
+  }
+
+  if (
+    ngayBatDau &&
+    ngayKetThuc &&
+    !Number.isNaN(Date.parse(ngayBatDau)) &&
+    !Number.isNaN(Date.parse(ngayKetThuc)) &&
+    Date.parse(ngayKetThuc) < Date.parse(ngayBatDau)
+  ) {
+    errors.push({ field: 'ngayKetThuc', message: 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu' });
+  }
+
+  const buoiNghi = data.buoiNghi !== undefined ? (String(data.buoiNghi).trim() as LeaveShift) : 'CA_NGAY';
+  if (!VALID_LEAVE_SHIFTS.includes(buoiNghi)) {
+    errors.push({ field: 'buoiNghi', message: 'Buổi nghỉ không hợp lệ (CA_NGAY, BUOI_SANG, BUOI_CHIEU)' });
+  }
+
+  const lyDo = typeof data.lyDo === 'string' ? data.lyDo.trim() : '';
+  if (!lyDo) {
+    errors.push({ field: 'lyDo', message: 'Lý do làm đơn là trường bắt buộc' });
+  }
+
+  if (loai === 'NGHI_OM' && !file) {
+    errors.push({ field: 'anhMinhChung', message: 'Đơn nghỉ ốm bắt buộc phải đính kèm ảnh/tệp minh chứng' });
+  }
+
+  let soGioOT: number | undefined;
+  if (loai === 'LAM_THEM_GIO_OT') {
+    const parsedOT = Number(data.soGioOT);
+    if (!Number.isFinite(parsedOT) || parsedOT <= 0) {
+      errors.push({ field: 'soGioOT', message: 'Số giờ làm thêm (OT) phải lớn hơn 0' });
+    } else {
+      soGioOT = parsedOT;
+    }
+  }
+
+  if (errors.length > 0) {
+    return { isValid: false, errors };
+  }
+
+  return {
+    isValid: true,
+    sanitizedData: {
+      loai: loai!,
+      ngayBatDau,
+      ngayKetThuc,
+      buoiNghi,
+      lyDo,
+      soGioOT,
+      isEmergency: data.isEmergency === true || data.isEmergency === 'true',
+    },
+    errors: [],
+  };
 };
 
 export const validateReviewRequest = (data: any): ValidationResult<ReviewRequestDto> => {
-  // TODO: Kiểm tra action 'APPROVE' | 'REJECT', nếu REJECT bắt buộc có lyDoTuChoi
-  throw new Error('Method not implemented.');
+  const errors: FieldError[] = [];
+
+  if (!data || typeof data !== 'object') {
+    return {
+      isValid: false,
+      errors: [{ field: 'body', message: 'Dữ liệu đầu vào không hợp lệ' }],
+    };
+  }
+
+  const action = data.action;
+  if (action !== 'APPROVE' && action !== 'REJECT') {
+    errors.push({ field: 'action', message: 'Hành động phải là APPROVE hoặc REJECT' });
+  }
+
+  const lyDoTuChoi = typeof data.lyDoTuChoi === 'string' ? data.lyDoTuChoi.trim() : undefined;
+  if (action === 'REJECT' && !lyDoTuChoi) {
+    errors.push({ field: 'lyDoTuChoi', message: 'Bắt buộc nhập lý do từ chối khi từ chối đơn' });
+  }
+
+  if (errors.length > 0) {
+    return { isValid: false, errors };
+  }
+
+  return {
+    isValid: true,
+    sanitizedData: {
+      action,
+      lyDoTuChoi,
+    },
+    errors: [],
+  };
 };

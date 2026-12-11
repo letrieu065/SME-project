@@ -9,28 +9,57 @@ import { AuthenticatedRequest } from '../../types';
 import * as employeeService from './employee.service';
 import { validateCreateEmployee, validateUpdateMyProfile, validateGetEmployeesQuery } from './employee.validation';
 import { sendSuccess, sendPaginated } from '../../utils/response.util';
+import { AppError } from '../../utils/app-error.util';
 
 export const getAllEmployees = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
-  // TODO: Xác thực query bằng validateGetEmployeesQuery(req.query)
-  // TODO: Gọi employeeService.getAllEmployees(sanitizedQuery, req.user!)
-  // TODO: Trả về sendPaginated(...)
-  throw new Error('Method not implemented.');
+  try {
+    const validation = validateGetEmployeesQuery(req.query);
+    if (!validation.isValid || !validation.sanitizedData) {
+      throw new AppError(400, 'Tham số truy vấn không hợp lệ', validation.errors);
+    }
+
+    const result = await employeeService.getAllEmployees(validation.sanitizedData, req.user!);
+    sendPaginated(res, 200, 'Lấy danh sách nhân sự thành công', result.employees, result.pagination);
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const getEmployeeById = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
-  // TODO: Lấy maNV từ req.params.id, gọi employeeService.getEmployeeById(maNV, req.user!)
-  // TODO: Trả về sendSuccess(...)
-  throw new Error('Method not implemented.');
+  try {
+    const maNV = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const employee = await employeeService.getEmployeeById(maNV, req.user!);
+    sendSuccess(res, 200, 'Lấy thông tin nhân sự thành công', employee);
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const createEmployee = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
-  // TODO: Xác thực dữ liệu và gọi employeeService.createEmployee(req.body)
-  // TODO: Trả về sendSuccess(...) mã 201 Created
-  throw new Error('Method not implemented.');
+  try {
+    const validation = validateCreateEmployee(req.body);
+    if (!validation.isValid || !validation.sanitizedData) {
+      throw new AppError(400, 'Dữ liệu nhân sự không hợp lệ', validation.errors);
+    }
+
+    const newEmployee = await employeeService.createEmployee(validation.sanitizedData);
+    sendSuccess(res, 201, 'Tiếp nhận nhân sự thành công', newEmployee);
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const updateMyProfile = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
-  // TODO: Lấy userId từ req.user!.sub, lọc dữ liệu Whitelist, gọi employeeService.updateMyProfile
-  // TODO: Trả về sendSuccess(...)
-  throw new Error('Method not implemented.');
+  try {
+    const userId = req.user!.sub;
+    const validation = validateUpdateMyProfile(req.body);
+    if (!validation.isValid || !validation.sanitizedData) {
+      throw new AppError(400, 'Dữ liệu cập nhật không hợp lệ', validation.errors);
+    }
+
+    const updatedEmployee = await employeeService.updateMyProfile(userId, validation.sanitizedData);
+    sendSuccess(res, 200, 'Cập nhật hồ sơ cá nhân thành công', updatedEmployee);
+  } catch (error) {
+    next(error);
+  }
 };

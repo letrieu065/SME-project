@@ -9,27 +9,60 @@ import { AuthenticatedRequest } from '../../types';
 import * as payrollService from './payroll.service';
 import { validatePeriod, validateMyPayslipQuery } from './payroll.validation';
 import { sendSuccess } from '../../utils/response.util';
+import { AppError } from '../../utils/app-error.util';
 
 export const auditAttendancePreview = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
-  // TODO: Gọi payrollService.auditAttendancePreview(req.body)
-  // TODO: Trả về sendSuccess(...)
-  throw new Error('Method not implemented.');
+  try {
+    const validation = validatePeriod(req.body);
+    if (!validation.isValid || !validation.sanitizedData) {
+      throw new AppError(400, 'Dữ liệu kỳ công không hợp lệ', validation.errors);
+    }
+
+    const result = await payrollService.auditAttendancePreview(validation.sanitizedData);
+    sendSuccess(res, 200, 'Đối soát dữ liệu chấm công thành công', result);
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const freezeAttendancePeriod = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
-  // TODO: Gọi payrollService.freezeAttendancePeriod(req.body)
-  // TODO: Trả về sendSuccess(...)
-  throw new Error('Method not implemented.');
+  try {
+    const validation = validatePeriod(req.body);
+    if (!validation.isValid || !validation.sanitizedData) {
+      throw new AppError(400, 'Dữ liệu kỳ công không hợp lệ', validation.errors);
+    }
+
+    const result = await payrollService.freezeAttendancePeriod(validation.sanitizedData);
+    sendSuccess(res, 200, result.message, result);
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const calculatePayroll = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
-  // TODO: Gọi payrollService.calculatePayroll(req.body)
-  // TODO: Trả về sendSuccess(...)
-  throw new Error('Method not implemented.');
+  try {
+    const validation = validatePeriod(req.body);
+    if (!validation.isValid || !validation.sanitizedData) {
+      throw new AppError(400, 'Dữ liệu kỳ lương không hợp lệ', validation.errors);
+    }
+
+    const result = await payrollService.calculatePayroll(validation.sanitizedData);
+    sendSuccess(res, 200, 'Tính lương kỳ công thành công', result);
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const getMyPayslip = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
-  // TODO: Lấy userId từ req.user!.sub, kiLuong từ req.query.kiLuong, gọi payrollService.getMyPayslip
-  // TODO: Trả về sendSuccess(...)
-  throw new Error('Method not implemented.');
+  try {
+    const validation = validateMyPayslipQuery(req.query);
+    if (!validation.isValid || !validation.sanitizedData) {
+      throw new AppError(400, 'Tham số kỳ lương không hợp lệ', validation.errors);
+    }
+
+    const result = await payrollService.getMyPayslip(req.user!.sub, validation.sanitizedData.kiLuong);
+    sendSuccess(res, 200, 'Lấy phiếu lương cá nhân thành công', result);
+  } catch (error) {
+    next(error);
+  }
 };
