@@ -21,7 +21,11 @@ const toDepartmentResponse = (record: any): DepartmentResponse => ({
   soNhanVien: record._count?.nhanViens ?? 0,
 });
 
-export const getAllDepartments = async (): Promise<DepartmentResponse[]> => {
+export const getAllDepartments = async (query?: { page?: unknown; limit?: unknown }): Promise<DepartmentResponse[]> => {
+  const page = Math.max(1, Number(query?.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query?.limit) || 50));
+  const skip = (page - 1) * limit;
+
   const departments = await prisma.phongBan.findMany({
     include: {
       truongPhong: {
@@ -34,6 +38,8 @@ export const getAllDepartments = async (): Promise<DepartmentResponse[]> => {
     orderBy: {
       maPB: 'asc',
     },
+    skip,
+    take: limit,
   });
 
   return departments.map(toDepartmentResponse);

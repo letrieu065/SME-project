@@ -13,15 +13,20 @@ const router = Router();
 
 router.use(authenticate);
 
+const getVnPeriod = () => {
+  const vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  return { thang: vnNow.getUTCMonth() + 1, nam: vnNow.getUTCFullYear() };
+};
+
 router.post(
   '/check-in',
-  checkPeriodNotFrozen(() => ({ thang: new Date().getMonth() + 1, nam: new Date().getFullYear() })),
+  checkPeriodNotFrozen(() => getVnPeriod()),
   attendanceController.checkIn
 );
 
 router.post(
   '/check-out',
-  checkPeriodNotFrozen(() => ({ thang: new Date().getMonth() + 1, nam: new Date().getFullYear() })),
+  checkPeriodNotFrozen(() => getVnPeriod()),
   attendanceController.checkOut
 );
 

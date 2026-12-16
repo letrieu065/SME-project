@@ -18,9 +18,9 @@ export const authorize = (allowedRoles: Role[] = []): RequestHandler => {
       return;
     }
 
-    const userRoles = req.user.roles || [];
+    const userRoles = Array.isArray(req.user.roles) ? req.user.roles : [];
     const hasPermission =
-      allowedRoles.length === 0 || allowedRoles.some((role) => userRoles.includes(role));
+      allowedRoles.length > 0 && allowedRoles.some((role) => userRoles.includes(role));
 
     if (!hasPermission) {
       next(new AppError(403, 'Bạn không có quyền truy cập chức năng này.'));

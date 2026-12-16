@@ -6,6 +6,7 @@
 
 import prisma from '../../config/prisma';
 import { AppError } from '../../utils/app-error.util';
+import { getSystemConfigs } from '../system-config/systemConfig.service';
 import {
   PayrollPeriodDto,
   AuditPreviewResponse,
@@ -145,75 +146,109 @@ export const auditAttendancePreview = async (period: PayrollPeriodDto): Promise<
   };
 };
 
-export const freezeAttendancePeriod = async (period: PayrollPeriodDto): Promise<{ message: string }> => {
-  const kiCong = await prisma.kiCong.findUnique({
-    where: {
-      thang_nam: {
-        thang: period.thang,
-        nam: period.nam,
+export const freezeAttendancePeriod = async (
+  period: PayrollPeriodDto,
+  nguoiChotMaNV?: string
+): Promise<{ message: string }> => {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT ma_ki_cong FROM ki_cong WHERE thang = ${period.thang} AND nam = ${period.nam} FOR UPDATE`;
+
+    const kiCong = await tx.kiCong.findUnique({
+      where: {
+        thang_nam: {
+          thang: period.thang,
+          nam: period.nam,
+        },
       },
-    },
+    });
+
+    if (!kiCong) {
+      throw new AppError(404, `Không tìm thấy kỳ công tháng ${period.thang}/${period.nam}`);
+    }
+
+    if (kiCong.trangThai === 'DA_KHOA') {
+      throw new AppError(409, `Kỳ công ${kiCong.maKiCong} đã được đóng băng trước đó`);
+    }
+
+    const pendingRequestsCount = await tx.don.count({
+      where: {
+        trangThai: 'CHO_DUYET',
+        ngayBatDau: { lte: kiCong.ngayKetThuc },
+        ngayKetThuc: { gte: kiCong.ngayBatDau },
+      },
+    });
+
+    if (pendingRequestsCount > 0) {
+      throw new AppError(
+        409,
+        `Còn ${pendingRequestsCount} đơn từ đang chờ duyệt trong kỳ công, không thể đóng băng`
+      );
+    }
+
+    const freezeResult = await tx.kiCong.updateMany({
+      where: {
+        maKiCong: kiCong.maKiCong,
+        trangThai: 'MO',
+      },
+      data: {
+        trangThai: 'DA_KHOA',
+        thoiGianChot: new Date(),
+        nguoiChotMaNV: nguoiChotMaNV ?? null,
+      },
+    });
+
+    if (freezeResult.count === 0) {
+      throw new AppError(409, `Kỳ công ${kiCong.maKiCong} đã được đóng băng trước đó`);
+    }
+
+    return {
+      message: `Đã đóng băng kỳ công ${kiCong.maKiCong} thành công`,
+    };
   });
-
-  if (!kiCong) {
-    throw new AppError(404, `Không tìm thấy kỳ công tháng ${period.thang}/${period.nam}`);
-  }
-
-  if (kiCong.trangThai === 'DA_KHOA') {
-    throw new AppError(409, `Kỳ công ${kiCong.maKiCong} đã được đóng băng trước đó`);
-  }
-
-  const pendingRequestsCount = await prisma.don.count({
-    where: {
-      trangThai: 'CHO_DUYET',
-      ngayBatDau: { lte: kiCong.ngayKetThuc },
-      ngayKetThuc: { gte: kiCong.ngayBatDau },
-    },
-  });
-
-  if (pendingRequestsCount > 0) {
-    throw new AppError(
-      409,
-      `Còn ${pendingRequestsCount} đơn từ đang chờ duyệt trong kỳ công, không thể đóng băng`
-    );
-  }
-
-  await prisma.kiCong.update({
-    where: { maKiCong: kiCong.maKiCong },
-    data: {
-      trangThai: 'DA_KHOA',
-      thoiGianChot: new Date(),
-    },
-  });
-
-  return {
-    message: `Đã đóng băng kỳ công ${kiCong.maKiCong} thành công`,
-  };
 };
 
 export const calculatePayroll = async (
-  period: PayrollPeriodDto
+  period: PayrollPeriodDto,
+  nguoiTinhMaNV?: string
 ): Promise<PayrollCalculateSummaryResponse> => {
-  const kiCong = await prisma.kiCong.findUnique({
-    where: {
-      thang_nam: {
-        thang: period.thang,
-        nam: period.nam,
+  return prisma.$transaction(async (tx) => {
+    // Khóa dòng kỳ công để chống race condition khi tính lương đồng thời
+    await tx.$queryRaw`SELECT ma_ki_cong FROM ki_cong WHERE thang = ${period.thang} AND nam = ${period.nam} FOR UPDATE`;
+
+    const kiCong = await tx.kiCong.findUnique({
+      where: {
+        thang_nam: {
+          thang: period.thang,
+          nam: period.nam,
+        },
       },
-    },
-  });
+    });
 
-  if (!kiCong) {
-    throw new AppError(404, `Không tìm thấy kỳ công tháng ${period.thang}/${period.nam}`);
-  }
+    if (!kiCong) {
+      throw new AppError(404, `Không tìm thấy kỳ công tháng ${period.thang}/${period.nam}`);
+    }
 
-  if (kiCong.trangThai !== 'DA_KHOA') {
-    throw new AppError(409, 'Kỳ công chưa được đóng băng (DA_KHOA). Vui lòng chốt công trước khi tính lương');
-  }
+    if (kiCong.trangThai !== 'DA_KHOA') {
+      throw new AppError(409, 'Kỳ công chưa được đóng băng (DA_KHOA). Vui lòng chốt công trước khi tính lương');
+    }
 
-  const congChuan = Number(kiCong.soCongChuan) > 0 ? Number(kiCong.soCongChuan) : 22;
+    const lockedPayroll = await tx.luong.findFirst({
+      where: {
+        kiLuong: kiCong.maKiCong,
+        trangThai: {
+          in: ['DA_DUYET', 'DA_CHI_TRA'],
+        },
+      },
+    });
 
-  const employees = await prisma.nhanVien.findMany({
+    if (lockedPayroll) {
+      throw new AppError(409, 'Kỳ lương đã có bản ghi được duyệt hoặc chi trả, không thể tính lại');
+    }
+
+    const sysConfig = await getSystemConfigs();
+    const congChuan = Number(kiCong.soCongChuan) > 0 ? Number(kiCong.soCongChuan) : 22;
+
+    const employees = await tx.nhanVien.findMany({
     where: {
       trangThai: 'DANG_LAM_VIEC',
       hopDongs: {
@@ -247,11 +282,12 @@ export const calculatePayroll = async (
       const phuCap = Number(hopDong.phuCap);
 
       const luongThoiGian = Math.round((luongCoBan / congChuan) * tongSoCong);
-      const luongOT = Math.round((luongCoBan / (congChuan * 8)) * HE_SO_OT * tongGioOT);
+      const luongOT = Math.round((luongCoBan / (congChuan * 8)) * Number(sysConfig.heSoLuongOT) * tongGioOT);
       const tongThuNhapGross = luongThoiGian + phuCap + luongOT;
 
-      const baoHiem = Math.round(luongCoBan * TY_LE_BAO_HIEM);
-      const giamTruGiaCanh = GIAM_TRU_BAN_THAN + emp.soNguoiPhuThuoc * GIAM_TRU_PHU_THUOC;
+      const baoHiem = Math.round(luongCoBan * Number(sysConfig.tyLeBaoHiemBatBuoc));
+      const giamTruGiaCanh =
+        Number(sysConfig.mucGiamTruBanThan) + emp.soNguoiPhuThuoc * Number(sysConfig.mucGiamTruPhuThuoc);
       const thuNhapTinhThue = Math.max(0, tongThuNhapGross - baoHiem - giamTruGiaCanh);
       const thue = Math.round(calculateProgressiveTax2026(thuNhapTinhThue));
       const luongThucNhan = Math.max(0, tongThuNhapGross - baoHiem - thue);
@@ -279,12 +315,12 @@ export const calculatePayroll = async (
         thuNhapTinhThue,
         thue,
         luongThucNhan,
+        nguoiTinhMaNV: nguoiTinhMaNV ?? null,
       };
     });
 
-  await prisma.$transaction(
-    payrollItems.map((item) =>
-      prisma.luong.upsert({
+    for (const item of payrollItems) {
+      await tx.luong.upsert({
         where: {
           maNV_kiLuong: {
             maNV: item.maNV,
@@ -307,20 +343,21 @@ export const calculatePayroll = async (
           thuNhapTinhThue: item.thuNhapTinhThue,
           thue: item.thue,
           luongThucNhan: item.luongThucNhan,
+          nguoiTinhMaNV: item.nguoiTinhMaNV,
           ngayTinh: new Date(),
         },
         create: item,
-      })
-    )
-  );
+      });
+    }
 
-  return {
-    tongNhanVien: payrollItems.length,
-    tongQuyLuongGross,
-    tongBaoHiem,
-    tongThueTNCN,
-    tongLuongThucChiNet,
-  };
+    return {
+      tongNhanVien: payrollItems.length,
+      tongQuyLuongGross,
+      tongBaoHiem,
+      tongThueTNCN,
+      tongLuongThucChiNet,
+    };
+  });
 };
 
 export const getMyPayslip = async (userId: string, kiLuong: string): Promise<PayslipResponse> => {

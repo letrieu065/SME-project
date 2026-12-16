@@ -432,18 +432,9 @@ export const employeePortalService = {
       return mockDelay(requestsStore, 240);
     }
     const session = readStoredSession();
-    try {
-      const res = await apiClient.get<ApiResponse<ServerRequestResponse[]>>('/requests/pending');
-      const userId = session?.user.employeeCode ?? session?.user.id;
-      return (res.data ?? [])
-        .map((item) => mapServerRequestToRecord(item, userId))
-        .filter((item) => !userId || item.employeeId === userId);
-    } catch (error) {
-      if (error instanceof ApiClientError && error.status === 403) {
-        return [];
-      }
-      throw error;
-    }
+    const res = await apiClient.get<ApiResponse<ServerRequestResponse[]>>('/requests/my');
+    const userId = session?.user.employeeCode ?? session?.user.id;
+    return (res.data ?? []).map((item) => mapServerRequestToRecord(item, userId));
   },
 
   async createMyRequest(payload: CreateRequestPayload): Promise<RequestRecord> {

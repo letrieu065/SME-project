@@ -6,28 +6,28 @@
 
 import { Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { AuthenticatedRequest, JwtUserPayload, Role } from '../types';
+import { AuthenticatedRequest, JwtUserPayload } from '../types';
 import { AppError } from '../utils/app-error.util';
+import { prisma } from '../config/prisma';
+import { isUserTokenRevoked } from '../features/auth/auth.service';
 
 /**
  * Middleware xác thực Access Token từ Header Authorization.
  */
-export const authenticate = (
+export const authenticate = async (
   req: AuthenticatedRequest,
   _res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   try {
     const authHeader = req.headers.authorization;
+    const match = authHeader?.match(/^Bearer\s+(.+)$/i);
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!match || !match[1]?.trim()) {
       throw new AppError(401, 'Yêu cầu thiếu token xác thực hoặc sai định dạng Bearer.');
     }
 
-    const accessToken = authHeader.split(' ')[1]?.trim();
-    if (!accessToken) {
-      throw new AppError(401, 'Access token không được để trống.');
-    }
+    const accessToken = match[1].trim();
 
     const jwtSecret = process.env.JWT_SECRET;
     if (!jwtSecret) {
@@ -36,8 +36,34 @@ export const authenticate = (
 
     const decoded = jwt.verify(accessToken, jwtSecret);
 
-    if (typeof decoded === 'string' || !decoded.sub) {
+    if (typeof decoded === 'string' || !decoded.sub || !Array.isArray(decoded.roles)) {
       throw new AppError(401, 'Nội dung token không hợp lệ.');
+    }
+
+    if (isUserTokenRevoked(decoded.sub, decoded.iat)) {
+      throw new AppError(401, 'Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.');
+    }
+
+    const nhanVien = await prisma.nhanVien.findUnique({
+      where: { maNV: decoded.sub },
+      select: {
+        trangThai: true,
+        taiKhoan: {
+          select: { trangThai: true },
+        },
+      },
+    });
+
+    if (!nhanVien || !nhanVien.taiKhoan) {
+      throw new AppError(401, 'Tài khoản không tồn tại hoặc đã bị thu hồi.');
+    }
+
+    if (nhanVien.taiKhoan.trangThai === 'BI_KHOA') {
+      throw new AppError(403, 'Tài khoản đã bị khóa.');
+    }
+
+    if (nhanVien.trangThai === 'DA_NGHI_VIEC') {
+      throw new AppError(403, 'Tài khoản không còn hiệu lực do nhân viên đã nghỉ việc.');
     }
 
     req.user = {
@@ -61,22 +87,4 @@ export const authenticate = (
 
     next(error);
   }
-};
-
-/**
- * Middleware phân quyền (RBAC) dựa trên danh sách vai trò trong req.user.roles.
- * Luôn đặt SAU middleware `authenticate`.
- */
-export const authorize = (...allowedRoles: Role[]) => {
-  return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {
-    const userRoles = req.user?.roles || [];
-
-    const hasPermission = allowedRoles.some((role) => userRoles.includes(role));
-    if (!hasPermission) {
-      next(new AppError(403, 'Bạn không có quyền truy cập chức năng này.'));
-      return;
-    }
-
-    next();
-  };
 };

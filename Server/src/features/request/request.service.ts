@@ -5,6 +5,8 @@
  */
 
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import prisma from '../../config/prisma';
 import { AppError } from '../../utils/app-error.util';
 import { CreateRequestDto, ReviewRequestDto, RequestResponse } from './request.types';
@@ -14,6 +16,25 @@ const generateMaDon = (): string => {
   const timePart = Date.now().toString(36).toUpperCase();
   const randomPart = crypto.randomBytes(2).toString('hex').toUpperCase();
   return `DON${timePart}${randomPart}`;
+};
+
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'application/pdf': '.pdf',
+};
+
+const saveProofFile = async (file: UploadedFile): Promise<string> => {
+  const ext = MIME_TO_EXT[file.mimetype] ?? '.bin';
+  const fileName = `req-${crypto.randomUUID()}${ext}`;
+  const uploadDir = path.join(process.cwd(), 'uploads', 'requests');
+  await fs.promises.mkdir(uploadDir, { recursive: true });
+  const targetPath = path.join(uploadDir, fileName);
+  if (file.buffer) {
+    await fs.promises.writeFile(targetPath, file.buffer);
+  }
+  return `uploads/requests/${fileName}`.slice(0, 255);
 };
 
 const toDateOnly = (dateStr: string): Date => new Date(`${dateStr}T00:00:00.000Z`);
@@ -63,6 +84,23 @@ export const createRequest = async (
   const endDate = toDateOnly(requestData.ngayKetThuc);
   const buoiNghi: LeaveShift = requestData.buoiNghi ?? 'CA_NGAY';
 
+  // Kiểm tra mọi kỳ công giao với [startDate, endDate] không bị khóa
+  const reqPeriods: Array<{ thang: number; nam: number }> = [];
+  const pCursor = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), 1));
+  const pEnd = new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth(), 1));
+  while (pCursor <= pEnd) {
+    reqPeriods.push({ thang: pCursor.getUTCMonth() + 1, nam: pCursor.getUTCFullYear() });
+    pCursor.setUTCMonth(pCursor.getUTCMonth() + 1);
+  }
+  if (reqPeriods.length > 0) {
+    const locked = await prisma.kiCong.findFirst({
+      where: { OR: reqPeriods, trangThai: 'DA_KHOA' },
+    });
+    if (locked) {
+      throw new AppError(409, `Kỳ công tháng ${locked.thang}/${locked.nam} đã bị khóa, không thể tạo đơn.`);
+    }
+  }
+
   const isLeaveType = requestData.loai === 'NGHI_PHEP_NAM' || requestData.loai === 'NGHI_OM';
   const soNgayNghi = isLeaveType ? calculateLeaveDays(startDate, endDate, buoiNghi) : 0;
 
@@ -71,7 +109,8 @@ export const createRequest = async (
       throw new AppError(422, 'Số phép năm còn lại không đủ để thực hiện yêu cầu này');
     }
 
-    const diffHours = (startDate.getTime() - Date.now()) / (1000 * 60 * 60);
+    const startDateVn = new Date(`${requestData.ngayBatDau}T00:00:00+07:00`);
+    const diffHours = (startDateVn.getTime() - Date.now()) / (1000 * 60 * 60);
     if (!requestData.isEmergency && diffHours < 72) {
       throw new AppError(422, 'Đơn nghỉ phép năm phải được gửi trước ít nhất 3 ngày (trừ trường hợp khẩn cấp)');
     }
@@ -80,7 +119,7 @@ export const createRequest = async (
     }
   }
 
-  const anhMinhChung = file ? (file.path ?? file.filename ?? file.originalname) : null;
+  const anhMinhChung = file ? await saveProofFile(file) : null;
 
   const created = await prisma.don.create({
     data: {
@@ -115,9 +154,18 @@ export const getPendingRequests = async (
     maNV: { not: currentUser.sub },
   };
 
+  const VALID_LOAI = new Set(['NGHI_PHEP_NAM', 'NGHI_OM', 'TANG_CA', 'GIAI_TRINH_QUEN_CHAM_CONG']);
   if (typeof query?.loai === 'string' && query.loai.trim().length > 0) {
-    where.loai = query.loai.trim();
+    const loai = query.loai.trim();
+    if (!VALID_LOAI.has(loai)) {
+      throw new AppError(400, 'Loại đơn lọc không hợp lệ');
+    }
+    where.loai = loai;
   }
+
+  const page = Math.max(1, Number(query?.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query?.limit) || 50));
+  const skip = (page - 1) * limit;
 
   const isDirectorOrAdmin =
     currentUser.roles.includes('DIRECTOR') || currentUser.roles.includes('ADMIN');
@@ -149,6 +197,8 @@ export const getPendingRequests = async (
       },
     },
     orderBy: { ngayGui: 'desc' },
+    skip,
+    take: limit,
   });
 
   return requests.map(toRequestResponse);
@@ -187,47 +237,94 @@ export const reviewRequest = async (
       throw new AppError(403, 'Bạn không thể tự phê duyệt đơn của chính mình');
     }
 
-    const isPrivileged =
+    const isDirectorOrAdmin =
       currentUser.roles.includes('DIRECTOR') ||
-      currentUser.roles.includes('ADMIN') ||
-      currentUser.roles.includes('HR');
+      currentUser.roles.includes('ADMIN');
+    const isHrForEmployee =
+      currentUser.roles.includes('HR') &&
+      don.nhanVien.vaiTro === 'EMPLOYEE';
     const isManagerOfDept =
       currentUser.roles.includes('MANAGER') &&
       don.nhanVien.maPB === currentUser.maPB &&
       don.nhanVien.vaiTro === 'EMPLOYEE';
 
-    if (!isPrivileged && !isManagerOfDept) {
+    if (!isDirectorOrAdmin && !isHrForEmployee && !isManagerOfDept) {
       throw new AppError(403, 'Bạn không có quyền phê duyệt đơn từ này');
     }
 
     if (reviewData.action === 'REJECT') {
-      return tx.don.update({
-        where: { maDon: requestId },
+      const rejectResult = await tx.don.updateMany({
+        where: { maDon: requestId, trangThai: 'CHO_DUYET' },
         data: {
           trangThai: 'TU_CHOI',
           maNguoiDuyet: currentUser.sub,
           lyDoTuChoi: reviewData.lyDoTuChoi,
           ngayDuyet: new Date(),
         },
+      });
+      if (rejectResult.count === 0) {
+        throw new AppError(409, 'Đơn từ này đã được xử lý trước đó');
+      }
+      return tx.don.findUniqueOrThrow({
+        where: { maDon: requestId },
         include: {
           nhanVien: { select: { ten: true, maPB: true } },
         },
       });
     }
 
-    if (don.loai === 'NGHI_PHEP_NAM') {
-      if (Number(don.nhanVien.soPhepNamConLai) < Number(don.soNgayNghi)) {
-        throw new AppError(422, 'Nhân viên không đủ số phép năm còn lại');
-      }
+    // Kiểm tra kỳ công đã khóa chưa trước khi duyệt đơn
+    const periods: Array<{ thang: number; nam: number }> = [];
+    const cursor = new Date(Date.UTC(don.ngayBatDau.getUTCFullYear(), don.ngayBatDau.getUTCMonth(), 1));
+    const endMonth = new Date(Date.UTC(don.ngayKetThuc.getUTCFullYear(), don.ngayKetThuc.getUTCMonth(), 1));
+    while (cursor <= endMonth) {
+      periods.push({ thang: cursor.getUTCMonth() + 1, nam: cursor.getUTCFullYear() });
+      cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+    }
 
-      await tx.nhanVien.update({
-        where: { maNV: don.maNV },
+    if (periods.length > 0) {
+      const lockedPeriod = await tx.kiCong.findFirst({
+        where: {
+          OR: periods,
+          trangThai: 'DA_KHOA',
+        },
+      });
+      if (lockedPeriod) {
+        throw new AppError(
+          409,
+          `Kỳ công tháng ${lockedPeriod.thang}/${lockedPeriod.nam} đã bị khóa, không thể duyệt đơn.`
+        );
+      }
+    }
+
+    // Claim đơn atomically để chống race condition duyệt 2 lần
+    const approveResult = await tx.don.updateMany({
+      where: { maDon: requestId, trangThai: 'CHO_DUYET' },
+      data: {
+        trangThai: 'DA_DUYET',
+        maNguoiDuyet: currentUser.sub,
+        ngayDuyet: new Date(),
+      },
+    });
+    if (approveResult.count === 0) {
+      throw new AppError(409, 'Đơn từ này đã được xử lý trước đó');
+    }
+
+    if (don.loai === 'NGHI_PHEP_NAM') {
+      const leaveUpdate = await tx.nhanVien.updateMany({
+        where: {
+          maNV: don.maNV,
+          soPhepNamConLai: { gte: don.soNgayNghi },
+        },
         data: {
           soPhepNamConLai: {
             decrement: don.soNgayNghi,
           },
         },
       });
+      if (leaveUpdate.count === 0) {
+        throw new AppError(422, 'Nhân viên không đủ số phép năm còn lại');
+      }
     }
 
     if (don.loai === 'GIAI_TRINH_QUEN_CHAM_CONG') {
@@ -259,13 +356,8 @@ export const reviewRequest = async (
       }
     }
 
-    return tx.don.update({
+    return tx.don.findUniqueOrThrow({
       where: { maDon: requestId },
-      data: {
-        trangThai: 'DA_DUYET',
-        maNguoiDuyet: currentUser.sub,
-        ngayDuyet: new Date(),
-      },
       include: {
         nhanVien: { select: { ten: true, maPB: true } },
       },
@@ -273,4 +365,31 @@ export const reviewRequest = async (
   });
 
   return toRequestResponse(updated);
+};
+
+export const getMyRequests = async (userId: string) => {
+  return prisma.don.findMany({
+    where: {
+      maNV: userId,
+    },
+    include: {
+      nhanVien: {
+        select: {
+          maNV: true,
+          ten: true,
+          maPB: true,
+          phongBan: { select: { tenPB: true } },
+        },
+      },
+      nguoiDuyet: {
+        select: {
+          maNV: true,
+          ten: true,
+        },
+      },
+    },
+    orderBy: {
+      ngayGui: 'desc',
+    },
+  });
 };

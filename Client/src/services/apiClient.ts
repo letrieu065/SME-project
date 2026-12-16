@@ -52,7 +52,7 @@ function handleUnauthorizedSession(path: string): void {
     // Ignore storage errors
   }
   if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-    window.location.assign('/login');
+    window.dispatchEvent(new CustomEvent('auth:unauthorized'));
   }
 }
 

@@ -32,7 +32,7 @@ export const freezeAttendancePeriod = async (req: AuthenticatedRequest, res: Res
       throw new AppError(400, 'Dữ liệu kỳ công không hợp lệ', validation.errors);
     }
 
-    const result = await payrollService.freezeAttendancePeriod(validation.sanitizedData);
+    const result = await payrollService.freezeAttendancePeriod(validation.sanitizedData, req.user?.sub);
     sendSuccess(res, 200, result.message, result);
   } catch (error) {
     next(error);
@@ -46,7 +46,7 @@ export const calculatePayroll = async (req: AuthenticatedRequest, res: Response,
       throw new AppError(400, 'Dữ liệu kỳ lương không hợp lệ', validation.errors);
     }
 
-    const result = await payrollService.calculatePayroll(validation.sanitizedData);
+    const result = await payrollService.calculatePayroll(validation.sanitizedData, req.user?.sub);
     sendSuccess(res, 200, 'Tính lương kỳ công thành công', result);
   } catch (error) {
     next(error);

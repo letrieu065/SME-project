@@ -35,21 +35,19 @@ export const validateCreateRequest = (data: any, file?: any): ValidationResult<C
   const ngayBatDau = typeof data.ngayBatDau === 'string' ? data.ngayBatDau.trim() : '';
   const ngayKetThuc = typeof data.ngayKetThuc === 'string' ? data.ngayKetThuc.trim() : '';
 
-  if (!ngayBatDau || Number.isNaN(Date.parse(ngayBatDau))) {
-    errors.push({ field: 'ngayBatDau', message: 'Ngày bắt đầu không hợp lệ' });
+  const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+  const isValidStart = DATE_REGEX.test(ngayBatDau) && !Number.isNaN(Date.parse(ngayBatDau));
+  const isValidEnd = DATE_REGEX.test(ngayKetThuc) && !Number.isNaN(Date.parse(ngayKetThuc));
+
+  if (!isValidStart) {
+    errors.push({ field: 'ngayBatDau', message: 'Ngày bắt đầu không hợp lệ (định dạng YYYY-MM-DD)' });
   }
 
-  if (!ngayKetThuc || Number.isNaN(Date.parse(ngayKetThuc))) {
-    errors.push({ field: 'ngayKetThuc', message: 'Ngày kết thúc không hợp lệ' });
+  if (!isValidEnd) {
+    errors.push({ field: 'ngayKetThuc', message: 'Ngày kết thúc không hợp lệ (định dạng YYYY-MM-DD)' });
   }
 
-  if (
-    ngayBatDau &&
-    ngayKetThuc &&
-    !Number.isNaN(Date.parse(ngayBatDau)) &&
-    !Number.isNaN(Date.parse(ngayKetThuc)) &&
-    Date.parse(ngayKetThuc) < Date.parse(ngayBatDau)
-  ) {
+  if (isValidStart && isValidEnd && Date.parse(ngayKetThuc) < Date.parse(ngayBatDau)) {
     errors.push({ field: 'ngayKetThuc', message: 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu' });
   }
 

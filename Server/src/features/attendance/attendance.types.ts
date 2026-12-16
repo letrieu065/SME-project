@@ -21,7 +21,7 @@ export interface CheckOutDto {
 export interface AttendanceRecordResponse {
   maChamCong: string;
   ngayLamViec: string;
-  checkinTime: string;
+  checkinTime: string | null;
   checkOutTime?: string | null;
   khoangCachCheckIn: number;
   khoangCachCheckOut?: number | null;

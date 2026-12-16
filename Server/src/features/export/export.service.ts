@@ -41,7 +41,13 @@ const formatDate = (date: Date | null | undefined): string => {
 
 const formatTime = (date: Date | null | undefined): string => {
   if (!date) return '';
-  return date.toISOString().slice(11, 19);
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(date);
 };
 
 const formatCurrency = (value: unknown): string => {

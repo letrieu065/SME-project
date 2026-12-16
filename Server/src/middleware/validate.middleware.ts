@@ -71,6 +71,10 @@ export const validateParams = (
       return;
     }
 
+    if (result.sanitizedData) {
+      Object.assign(req.params, result.sanitizedData);
+    }
+
     next();
   };
 };

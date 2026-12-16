@@ -23,11 +23,10 @@ const dateStringRule = (fieldName: string) =>
     });
 
 // Tương thích với enum/union ContractType khai báo trong ../../types
-const contractTypeRule = z
-  .string({ message: 'Loại hợp đồng không được để trống' })
-  .trim()
-  .min(1, 'Loại hợp đồng không được để trống')
-  .transform((val) => val as ContractType);
+const contractTypeRule = z.enum(
+  ['THU_VIEC', 'XAC_DINH_THOI_HAN', 'KHONG_XAC_DINH_THOI_HAN'],
+  { message: 'Loại hợp đồng không hợp lệ (THU_VIEC, XAC_DINH_THOI_HAN, KHONG_XAC_DINH_THOI_HAN)' }
+);
 
 const createContractSchema: z.ZodType<CreateContractDto> = z
   .object({

@@ -7,37 +7,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from './../utils/app-error.util';
 
-export const globalErrorHandler = (
-  err: Error,
-  req: Request,
-  res: Response,
-  _next: NextFunction
-): void => {
-  // 1. Lỗi nghiệp vụ do chủ động ném ra bằng AppError
-  if (err instanceof AppError) {
-    res.status(err.statusCode).json({
-      success: false,
-      message: err.message,
-      ...(err.errors && err.errors.length > 0 && { errors: err.errors }),
-    });
-    return;
-  }
-
-  // 2. Lỗi không lường trước (Bug code, sập DB...) -> Log ra server để debug
-  console.error('[UNHANDLED ERROR]:', err);
-
-  // Không trả chi tiết lỗi hệ thống ra ngoài ở môi trường production để tránh lộ thông tin
-  const isProduction = process.env.NODE_ENV === 'production';
-
-  res.status(500).json({
-    success: false,
-    message: isProduction
-      ? 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.'
-      : err.message || 'Internal Server Error',
-    ...(!isProduction && { stack: err.stack }),
-  });
-};
-
 /**
  * Middleware bắt lỗi 404 Route Not Found khi yêu cầu không khớp với bất kỳ endpoint nào.
  *
@@ -80,9 +49,34 @@ export const errorHandler = (
   err: any,
   _req: Request,
   res: Response,
-  _next: NextFunction
+  next: NextFunction
 ): void => {
-  const statusCode = err instanceof AppError ? err.statusCode : err?.statusCode || 500;
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+
+  let statusCode = err instanceof AppError ? err.statusCode : err?.statusCode || 500;
+  let message = err?.message || 'Lỗi hệ thống';
+
+  if (!(err instanceof AppError)) {
+    if (err?.code === 'P2002') {
+      statusCode = 409;
+      message = 'Dữ liệu đã tồn tại trong hệ thống (trùng khóa duy nhất).';
+    } else if (err?.code === 'P2025') {
+      statusCode = 404;
+      message = 'Không tìm thấy bản ghi yêu cầu.';
+    } else if (err?.code === 'P2003' || err?.code === 'P2000') {
+      statusCode = 400;
+      message = 'Dữ liệu tham chiếu hoặc độ dài trường không hợp lệ.';
+    } else if (err?.name === 'MulterError') {
+      statusCode = 400;
+      message = `Lỗi tải lên tệp tin: ${err.message || 'Không hợp lệ'}`;
+    } else if (typeof err?.message === 'string' && err.message.toLowerCase().includes('cors')) {
+      statusCode = 403;
+    }
+  }
+
   const errorCode = err?.errorCode || getErrorCodeByStatus(statusCode);
   const errors = err?.errors;
   const isProduction = process.env.NODE_ENV === 'production';
@@ -98,7 +92,7 @@ export const errorHandler = (
     message:
       statusCode >= 500 && isProduction
         ? 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.'
-        : err?.message || 'Lỗi hệ thống',
+        : message,
     ...(Array.isArray(errors) && errors.length > 0 && { errors }),
     timestamp: new Date().toISOString(),
   });

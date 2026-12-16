@@ -13,10 +13,30 @@ import { AppError } from '../../utils/app-error.util';
 import { sendOtpEmail } from '../../utils/mailer.util';
 
 const JWT_SECRET = process.env.JWT_SECRET as string;
-const TOKEN_EXPIRES_IN_SECONDS: number = Number(process.env.TOKEN_EXPIRES_IN_SECONDS) || 86400;
+if (!JWT_SECRET || !JWT_SECRET.trim()) {
+  throw new Error('FATAL: JWT_SECRET environment variable is missing or empty.');
+}
+const TOKEN_EXPIRES_IN_SECONDS: number = Math.min(
+  Number(process.env.TOKEN_EXPIRES_IN_SECONDS) || 1800,
+  1800
+);
 const MAX_FAILED_ATTEMPTS: number = Number(process.env.MAX_FAILED_ATTEMPTS) || 5;
+const MAX_OTP_ATTEMPTS = 5;
 const OTP_EXPIRES_MINUTES: number = Number(process.env.OTP_EXPIRES_MINUTES) || 5;
 const SALT_ROUNDS: number = Number(process.env.SALT_ROUNDS) || 10;
+
+const revokedBeforeMap = new Map<string, number>();
+const otpFailedAttemptsMap = new Map<string, number>();
+
+export const revokeUserTokens = (userId: string): void => {
+  revokedBeforeMap.set(userId, Math.floor(Date.now() / 1000));
+};
+
+export const isUserTokenRevoked = (userId: string, iat?: number): boolean => {
+  const revokedBefore = revokedBeforeMap.get(userId);
+  if (!revokedBefore || !iat) return false;
+  return iat < revokedBefore;
+};
 
 const hashOtp = (otp: string): string => crypto.createHash('sha256').update(otp).digest('hex');
 
@@ -59,21 +79,23 @@ export const login = async (credentials: LoginDto): Promise<LoginResponse> => {
   );
 
   if (!isPasswordValid) {
-    const nextFailedAttempts:number = Number(taiKhoan.soLanDangNhapSai) + 1;
-    const shouldLockAccount = nextFailedAttempts >= MAX_FAILED_ATTEMPTS;
-
-    await prisma.taiKhoan.update({
+    const updatedAccount = await prisma.taiKhoan.update({
       where: { maNV: nhanVien.maNV },
       data: {
-        soLanDangNhapSai: nextFailedAttempts,
-        ...(shouldLockAccount && { trangThai: 'BI_KHOA' }),
+        soLanDangNhapSai: { increment: 1 },
       },
+      select: { soLanDangNhapSai: true },
     });
 
+    const shouldLockAccount = updatedAccount.soLanDangNhapSai >= MAX_FAILED_ATTEMPTS;
     if (shouldLockAccount) {
+      await prisma.taiKhoan.update({
+        where: { maNV: nhanVien.maNV },
+        data: { trangThai: 'BI_KHOA' },
+      });
       throw new AppError(
         403,
-        'Bạn đã nhập sai mật khẩu 5 lần liên tiếp. Tài khoản đã bị khóa.'
+        `Bạn đã nhập sai mật khẩu ${MAX_FAILED_ATTEMPTS} lần liên tiếp. Tài khoản đã bị khóa.`
       );
     }
     throw new AppError(401, 'Email hoặc mật khẩu không chính xác.');
@@ -117,6 +139,7 @@ export const login = async (credentials: LoginDto): Promise<LoginResponse> => {
 };
 
 export const logout = async (userId: string): Promise<{ message: string }> => {
+  revokeUserTokens(userId);
   console.info(`[AUDIT][AUTH] Nhân viên ${userId} đã đăng xuất lúc ${new Date().toISOString()}`);
 
   return {
@@ -148,7 +171,13 @@ export const forgotPassword = async (email: string): Promise<{ message: string }
     },
   });
 
-  await sendOtpEmail(nhanVien.mail, nhanVien.ten, rawOtp, OTP_EXPIRES_MINUTES);
+  otpFailedAttemptsMap.delete(nhanVien.maNV);
+
+  try {
+    await sendOtpEmail(nhanVien.mail, nhanVien.ten, rawOtp, OTP_EXPIRES_MINUTES);
+  } catch (err) {
+    console.warn('[MAILER] Không thể gửi email OTP:', err);
+  }
 
   return { message: genericMessage };
 };
@@ -169,26 +198,52 @@ export const resetPassword = async (resetData: ResetPasswordDto): Promise<{ mess
     throw new AppError(403, 'Tài khoản không còn hiệu lực do nhân viên đã nghỉ việc.');
   }
 
+  if (taiKhoan.trangThai === 'BI_KHOA') {
+    throw new AppError(403, 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên để mở khóa.');
+  }
+
   if (taiKhoan.thoiGianHetHanOTP < new Date()) {
     throw new AppError(400, 'Mã OTP đã hết hạn. Vui lòng yêu cầu gửi lại mã mới.');
   }
 
-  if (hashOtp(resetData.otp) !== taiKhoan.maOTP) {
+  const hashedInputOtp = hashOtp(resetData.otp);
+  if (hashedInputOtp !== taiKhoan.maOTP) {
+    const attempts = (otpFailedAttemptsMap.get(nhanVien.maNV) ?? 0) + 1;
+    if (attempts >= MAX_OTP_ATTEMPTS) {
+      otpFailedAttemptsMap.delete(nhanVien.maNV);
+      await prisma.taiKhoan.update({
+        where: { maNV: nhanVien.maNV },
+        data: { maOTP: null, thoiGianHetHanOTP: null },
+      });
+      throw new AppError(400, 'Bạn đã nhập sai OTP quá nhiều lần. Vui lòng yêu cầu mã OTP mới.');
+    }
+    otpFailedAttemptsMap.set(nhanVien.maNV, attempts);
     throw new AppError(400, 'Mã OTP không chính xác.');
   }
 
   const newPasswordHash = await bcrypt.hash(resetData.newPassword, SALT_ROUNDS);
 
-  await prisma.taiKhoan.update({
-    where: { maNV: nhanVien.maNV },
+  const consumeResult = await prisma.taiKhoan.updateMany({
+    where: {
+      maNV: nhanVien.maNV,
+      maOTP: hashedInputOtp,
+      thoiGianHetHanOTP: { gte: new Date() },
+      trangThai: { not: 'BI_KHOA' },
+    },
     data: {
       password: newPasswordHash,
       maOTP: null,
       thoiGianHetHanOTP: null,
       soLanDangNhapSai: 0,
-      trangThai: 'HOAT_DONG',
     },
   });
+
+  if (consumeResult.count === 0) {
+    throw new AppError(400, 'Mã OTP không hợp lệ hoặc đã được sử dụng.');
+  }
+
+  otpFailedAttemptsMap.delete(nhanVien.maNV);
+  revokeUserTokens(nhanVien.maNV);
 
   return {
     message: 'Đặt lại mật khẩu thành công.',
@@ -198,10 +253,23 @@ export const resetPassword = async (resetData: ResetPasswordDto): Promise<{ mess
 export const changePassword = async (userId: string, passwordData: ChangePasswordDto): Promise<{ message: string }> => {
   const taiKhoan = await prisma.taiKhoan.findUnique({
     where: { maNV: userId },
+    include: {
+      nhanVien: {
+        select: { trangThai: true },
+      },
+    },
   });
 
   if (!taiKhoan) {
     throw new AppError(404, 'Không tìm thấy tài khoản người dùng.');
+  }
+
+  if (taiKhoan.trangThai === 'BI_KHOA') {
+    throw new AppError(403, 'Tài khoản đã bị khóa, không thể đổi mật khẩu.');
+  }
+
+  if (taiKhoan.nhanVien.trangThai === 'DA_NGHI_VIEC') {
+    throw new AppError(403, 'Nhân viên đã nghỉ việc, không thể đổi mật khẩu.');
   }
 
   const isCurrentPasswordValid = await bcrypt.compare(

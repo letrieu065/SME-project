@@ -22,38 +22,38 @@ export const validateSystemConfigs = (data: any): ValidationResult<SystemConfigD
   const sanitizedData: SystemConfigDto = {};
 
   if (data.mucGiamTruBanThan !== undefined) {
-    const val = Number(data.mucGiamTruBanThan);
-    if (!Number.isFinite(val) || val < 0) {
+    const raw = data.mucGiamTruBanThan;
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) {
       errors.push({ field: 'mucGiamTruBanThan', message: 'Mức giảm trừ bản thân phải là số không âm' });
     } else {
-      sanitizedData.mucGiamTruBanThan = val;
+      sanitizedData.mucGiamTruBanThan = raw;
     }
   }
 
   if (data.mucGiamTruPhuThuoc !== undefined) {
-    const val = Number(data.mucGiamTruPhuThuoc);
-    if (!Number.isFinite(val) || val < 0) {
+    const raw = data.mucGiamTruPhuThuoc;
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) {
       errors.push({ field: 'mucGiamTruPhuThuoc', message: 'Mức giảm trừ người phụ thuộc phải là số không âm' });
     } else {
-      sanitizedData.mucGiamTruPhuThuoc = val;
+      sanitizedData.mucGiamTruPhuThuoc = raw;
     }
   }
 
   if (data.tyLeBaoHiemBatBuoc !== undefined) {
-    const val = Number(data.tyLeBaoHiemBatBuoc);
-    if (!Number.isFinite(val) || val < 0 || val > 1) {
+    const raw = data.tyLeBaoHiemBatBuoc;
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0 || raw > 1) {
       errors.push({ field: 'tyLeBaoHiemBatBuoc', message: 'Tỷ lệ bảo hiểm bắt buộc phải nằm trong khoảng [0, 1]' });
     } else {
-      sanitizedData.tyLeBaoHiemBatBuoc = val;
+      sanitizedData.tyLeBaoHiemBatBuoc = raw;
     }
   }
 
   if (data.heSoLuongOT !== undefined) {
-    const val = Number(data.heSoLuongOT);
-    if (!Number.isFinite(val) || val <= 0) {
+    const raw = data.heSoLuongOT;
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) {
       errors.push({ field: 'heSoLuongOT', message: 'Hệ số lương OT phải lớn hơn 0' });
     } else {
-      sanitizedData.heSoLuongOT = val;
+      sanitizedData.heSoLuongOT = raw;
     }
   }
 
@@ -76,21 +76,32 @@ export const validateSystemConfigs = (data: any): ValidationResult<SystemConfigD
   }
 
   if (data.thoiGianChoPhepTrePhut !== undefined) {
-    const val = Number(data.thoiGianChoPhepTrePhut);
-    if (!Number.isInteger(val) || val < 0) {
+    const raw = data.thoiGianChoPhepTrePhut;
+    if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 0) {
       errors.push({ field: 'thoiGianChoPhepTrePhut', message: 'Thời gian cho phép trễ (phút) phải là số nguyên không âm' });
     } else {
-      sanitizedData.thoiGianChoPhepTrePhut = val;
+      sanitizedData.thoiGianChoPhepTrePhut = raw;
     }
   }
 
   if (data.soNgayPhepNamMacDinh !== undefined) {
-    const val = Number(data.soNgayPhepNamMacDinh);
-    if (!Number.isFinite(val) || val < 0) {
+    const raw = data.soNgayPhepNamMacDinh;
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) {
       errors.push({ field: 'soNgayPhepNamMacDinh', message: 'Số ngày phép năm mặc định phải là số không âm' });
     } else {
-      sanitizedData.soNgayPhepNamMacDinh = val;
+      sanitizedData.soNgayPhepNamMacDinh = raw;
     }
+  }
+
+  if (
+    sanitizedData.gioBatDauCa &&
+    sanitizedData.gioKetThucCa &&
+    sanitizedData.gioBatDauCa >= sanitizedData.gioKetThucCa
+  ) {
+    errors.push({
+      field: 'gioKetThucCa',
+      message: 'Giờ kết thúc ca phải lớn hơn giờ bắt đầu ca',
+    });
   }
 
   if (errors.length === 0 && Object.keys(sanitizedData).length === 0) {

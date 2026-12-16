@@ -18,13 +18,22 @@ router.use(authenticate);
 router.post(
   '/',
   uploadProofFile,
-  checkPeriodNotFrozen((req) => ({
-    thang: new Date(req.body.ngayBatDau).getMonth() + 1,
-    nam: new Date(req.body.ngayBatDau).getFullYear(),
-  })),
+  checkPeriodNotFrozen((req) => {
+    const rawDate = req.body?.ngayBatDau;
+    const parsed =
+      typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawDate.trim())
+        ? new Date(`${rawDate.trim()}T00:00:00+07:00`)
+        : null;
+    if (!parsed || Number.isNaN(parsed.getTime())) {
+      const vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
+      return { thang: vnNow.getUTCMonth() + 1, nam: vnNow.getUTCFullYear() };
+    }
+    return { thang: parsed.getUTCMonth() + 1, nam: parsed.getUTCFullYear() };
+  }),
   requestController.createRequest
 );
 
+router.get('/my', requestController.getMyRequests)
 router.get('/pending', authorize(['MANAGER', 'HR', 'ADMIN', 'DIRECTOR']), requestController.getPendingRequests);
 router.patch('/:id/review', authorize(['MANAGER', 'HR', 'ADMIN', 'DIRECTOR']), requestController.reviewRequest);
 

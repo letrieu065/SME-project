@@ -25,7 +25,8 @@ const upload = multer({
     fileSize: MAX_FILE_SIZE_BYTES,
   },
   fileFilter: (_req: any, file: any, cb: any) => {
-    if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
+    const extValid = /\.(jpe?g|png|webp|pdf)$/i.test(file.originalname || '');
+    if (!ALLOWED_MIME_TYPES.has(file.mimetype) || !extValid) {
       cb(new AppError(400, 'Định dạng tệp không hợp lệ. Chỉ chấp nhận JPEG, PNG, WEBP hoặc PDF.'));
       return;
     }
@@ -53,8 +54,32 @@ export const uploadProofFile = (
     }
 
     if (err) {
+      if (
+        err instanceof Error &&
+        (err.message.includes('Multipart') || err.message.includes('Unexpected end of form'))
+      ) {
+        next(new AppError(400, 'Dữ liệu multipart/form-data không hợp lệ.'));
+        return;
+      }
       next(err);
       return;
+    }
+
+    const file = (req as any).file as { buffer?: Buffer; mimetype?: string } | undefined;
+    if (file?.buffer && file.buffer.length >= 4) {
+      const b = file.buffer;
+      const isJpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+      const isPng = b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+      const isPdf = b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46;
+      const isWebp =
+        b.length >= 12 &&
+        b.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        b.subarray(8, 12).toString('ascii') === 'WEBP';
+
+      if (!isJpeg && !isPng && !isPdf && !isWebp) {
+        next(new AppError(400, 'Nội dung tệp tin không khớp với định dạng cho phép (magic bytes không hợp lệ).'));
+        return;
+      }
     }
 
     next();

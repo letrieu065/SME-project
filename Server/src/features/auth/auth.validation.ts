@@ -44,7 +44,7 @@ const resetPasswordSchema: z.ZodType<ResetPasswordDto> = z
     confirmPassword: z.string().optional(),
   })
   .refine(
-    (data) => !data.confirmPassword || data.newPassword === data.confirmPassword,
+    (data) => data.confirmPassword === undefined || data.newPassword === data.confirmPassword,
     {
       message: 'Mật khẩu xác nhận không khớp',
       path: ['confirmPassword'],

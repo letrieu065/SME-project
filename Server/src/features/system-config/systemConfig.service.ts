@@ -4,9 +4,10 @@
  * @module features/system-config/service
  */
 
+import prisma from '../../config/prisma';
 import { SystemConfigDto, SystemConfigResponse } from './systemConfig.types';
 
-const systemConfigStore: Required<SystemConfigDto> = {
+const DEFAULT_CONFIG: Required<SystemConfigDto> = {
   mucGiamTruBanThan: 15_500_000,
   mucGiamTruPhuThuoc: 6_200_000,
   tyLeBaoHiemBatBuoc: 0.105,
@@ -17,35 +18,47 @@ const systemConfigStore: Required<SystemConfigDto> = {
   soNgayPhepNamMacDinh: 12,
 };
 
+const CONFIG_KEY = 'GLOBAL_SYSTEM_CONFIG';
+
+const ensureConfigTable = async (): Promise<void> => {
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS system_configs (
+      key TEXT PRIMARY KEY,
+      value JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+};
+
 export const getSystemConfigs = async (): Promise<SystemConfigResponse> => {
-  return { ...systemConfigStore };
+  await ensureConfigTable();
+  const rows = await prisma.$queryRaw<Array<{ value: Partial<SystemConfigDto> }>>`
+    SELECT value FROM system_configs WHERE key = ${CONFIG_KEY} LIMIT 1
+  `;
+  const saved = rows[0]?.value ?? {};
+  return { ...DEFAULT_CONFIG, ...saved };
 };
 
 export const updateSystemConfigs = async (configData: SystemConfigDto): Promise<SystemConfigResponse> => {
-  if (configData.mucGiamTruBanThan !== undefined) {
-    systemConfigStore.mucGiamTruBanThan = configData.mucGiamTruBanThan;
-  }
-  if (configData.mucGiamTruPhuThuoc !== undefined) {
-    systemConfigStore.mucGiamTruPhuThuoc = configData.mucGiamTruPhuThuoc;
-  }
-  if (configData.tyLeBaoHiemBatBuoc !== undefined) {
-    systemConfigStore.tyLeBaoHiemBatBuoc = configData.tyLeBaoHiemBatBuoc;
-  }
-  if (configData.heSoLuongOT !== undefined) {
-    systemConfigStore.heSoLuongOT = configData.heSoLuongOT;
-  }
-  if (configData.gioBatDauCa !== undefined) {
-    systemConfigStore.gioBatDauCa = configData.gioBatDauCa;
-  }
-  if (configData.gioKetThucCa !== undefined) {
-    systemConfigStore.gioKetThucCa = configData.gioKetThucCa;
-  }
-  if (configData.thoiGianChoPhepTrePhut !== undefined) {
-    systemConfigStore.thoiGianChoPhepTrePhut = configData.thoiGianChoPhepTrePhut;
-  }
-  if (configData.soNgayPhepNamMacDinh !== undefined) {
-    systemConfigStore.soNgayPhepNamMacDinh = configData.soNgayPhepNamMacDinh;
-  }
+  const current = await getSystemConfigs();
+  const nextConfig: SystemConfigResponse = {
+    ...current,
+    ...(configData.mucGiamTruBanThan !== undefined && { mucGiamTruBanThan: configData.mucGiamTruBanThan }),
+    ...(configData.mucGiamTruPhuThuoc !== undefined && { mucGiamTruPhuThuoc: configData.mucGiamTruPhuThuoc }),
+    ...(configData.tyLeBaoHiemBatBuoc !== undefined && { tyLeBaoHiemBatBuoc: configData.tyLeBaoHiemBatBuoc }),
+    ...(configData.heSoLuongOT !== undefined && { heSoLuongOT: configData.heSoLuongOT }),
+    ...(configData.gioBatDauCa !== undefined && { gioBatDauCa: configData.gioBatDauCa }),
+    ...(configData.gioKetThucCa !== undefined && { gioKetThucCa: configData.gioKetThucCa }),
+    ...(configData.thoiGianChoPhepTrePhut !== undefined && { thoiGianChoPhepTrePhut: configData.thoiGianChoPhepTrePhut }),
+    ...(configData.soNgayPhepNamMacDinh !== undefined && { soNgayPhepNamMacDinh: configData.soNgayPhepNamMacDinh }),
+  };
 
-  return { ...systemConfigStore };
+  await prisma.$executeRaw`
+    INSERT INTO system_configs (key, value, updated_at)
+    VALUES (${CONFIG_KEY}, ${JSON.stringify(nextConfig)}::jsonb, NOW())
+    ON CONFLICT (key) DO UPDATE
+    SET value = EXCLUDED.value, updated_at = NOW()
+  `;
+
+  return nextConfig;
 };

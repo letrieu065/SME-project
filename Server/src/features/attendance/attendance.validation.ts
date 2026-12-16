@@ -60,11 +60,11 @@ export const validateCoordinates = (data: unknown): ValidationResult<CheckInDto>
 
 export const validateTimesheetQuery = (query: unknown): ValidationResult<TimesheetQueryDto> => {
   const raw = (query && typeof query === 'object' ? query : {}) as Record<string, unknown>;
-  const now = new Date();
+  const vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
 
   const normalizedQuery = {
-    thang: raw.thang ?? now.getMonth() + 1,
-    nam: raw.nam ?? now.getFullYear(),
+    thang: raw.thang ?? vnNow.getUTCMonth() + 1,
+    nam: raw.nam ?? vnNow.getUTCFullYear(),
   };
 
   return parseWithSchema(timesheetQuerySchema, normalizedQuery);

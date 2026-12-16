@@ -47,6 +47,10 @@ export const getAllContracts = async (
     whereClause.loai = query.loai.trim();
   }
 
+  const page = Math.max(1, Number(query?.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query?.limit) || 50));
+  const skip = (page - 1) * limit;
+
   const contracts = await prisma.hopDong.findMany({
     where: whereClause,
     include: {
@@ -57,6 +61,8 @@ export const getAllContracts = async (
     orderBy: {
       ngayBatDau: 'desc',
     },
+    skip,
+    take: limit,
   });
 
   return contracts.map(toContractResponse);
@@ -65,43 +71,57 @@ export const getAllContracts = async (
 export const createContract = async (
   contractData: CreateContractDto
 ): Promise<ContractResponse> => {
-  // 1. Kiểm tra trùng mã hợp đồng
-  const existingContract = await prisma.hopDong.findUnique({
-    where: { maHopDong: contractData.maHopDong },
-  });
+  return prisma.$transaction(async (tx) => {
+    const existingContract = await tx.hopDong.findUnique({
+      where: { maHopDong: contractData.maHopDong },
+    });
 
-  if (existingContract) {
-    throw new AppError(409, `Mã hợp đồng '${contractData.maHopDong}' đã tồn tại.`);
-  }
+    if (existingContract) {
+      throw new AppError(409, `Mã hợp đồng '${contractData.maHopDong}' đã tồn tại.`);
+    }
 
-  // 2. Kiểm tra nhân viên được ký hợp đồng có tồn tại không
-  const nhanVien = await prisma.nhanVien.findUnique({
-    where: { maNV: contractData.maNV },
-  });
+    const nhanVien = await tx.nhanVien.findUnique({
+      where: { maNV: contractData.maNV },
+    });
 
-  if (!nhanVien) {
-    throw new AppError(404, `Không tìm thấy nhân viên có mã '${contractData.maNV}'.`);
-  }
+    if (!nhanVien) {
+      throw new AppError(404, `Không tìm thấy nhân viên có mã '${contractData.maNV}'.`);
+    }
 
-  // 3. Tạo bản ghi hợp đồng mới
-  const created = await prisma.hopDong.create({
-    data: {
-      maHopDong: contractData.maHopDong,
-      maNV: contractData.maNV,
-      loai: contractData.loai,
-      ngayBatDau: toDateOnly(contractData.ngayBatDau),
-      ngayKetThuc: contractData.ngayKetThuc ? toDateOnly(contractData.ngayKetThuc) : null,
-      luongCoBan: contractData.luongCoBan,
-      phuCap: contractData.phuCap ?? 0,
-    },
-    include: {
-      nhanVien: {
-        select: { ten: true },
+    if (nhanVien.trangThai === 'DA_NGHI_VIEC') {
+      throw new AppError(409, `Nhân viên '${contractData.maNV}' đã nghỉ việc, không thể tạo hợp đồng mới.`);
+    }
+
+    const activeContract = await tx.hopDong.findFirst({
+      where: { maNV: contractData.maNV, trangThai: 'HIEU_LUC' },
+    });
+
+    if (activeContract) {
+      throw new AppError(
+        409,
+        `Nhân viên '${contractData.maNV}' đang có hợp đồng hiệu lực (${activeContract.maHopDong}).`
+      );
+    }
+
+    const created = await tx.hopDong.create({
+      data: {
+        maHopDong: contractData.maHopDong,
+        maNV: contractData.maNV,
+        loai: contractData.loai,
+        ngayBatDau: toDateOnly(contractData.ngayBatDau),
+        ngayKetThuc: contractData.ngayKetThuc ? toDateOnly(contractData.ngayKetThuc) : null,
+        luongCoBan: contractData.luongCoBan,
+        phuCap: contractData.phuCap ?? 0,
       },
-    },
-  });
+      include: {
+        nhanVien: {
+          select: { ten: true },
+        },
+      },
+    });
 
-  return toContractResponse(created);
+    return toContractResponse(created);
+  });
 };
 
 export const updateContract = async (

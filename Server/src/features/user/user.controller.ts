@@ -28,7 +28,11 @@ export const updateUserStatus = async (req: AuthenticatedRequest, res: Response,
       throw new AppError(400, 'Dữ liệu cập nhật trạng thái không hợp lệ', validation.errors);
     }
 
-    const updatedUser = await userService.updateUserStatus(userId, validation.sanitizedData.status);
+    const updatedUser = await userService.updateUserStatus(
+      userId,
+      validation.sanitizedData.status,
+      req.user
+    );
     sendSuccess(res, 200, 'Cập nhật trạng thái tài khoản thành công', updatedUser);
   } catch (error) {
     next(error);
@@ -38,7 +42,7 @@ export const updateUserStatus = async (req: AuthenticatedRequest, res: Response,
 export const resetPasswordByAdmin = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    const result = await userService.resetPasswordByAdmin(userId);
+    const result = await userService.resetPasswordByAdmin(userId, req.user);
     sendSuccess(res, 200, result.message, result);
   } catch (error) {
     next(error);

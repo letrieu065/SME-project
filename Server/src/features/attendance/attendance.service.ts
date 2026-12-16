@@ -28,12 +28,14 @@ const generateMaChamCong = (): string => {
 };
 
 const getOfficeConfig = () => {
-  const lat = Number(process.env.OFFICE_LAT);
-  const lng = Number(process.env.OFFICE_LNG);
+  const rawLat = process.env.OFFICE_LAT?.trim();
+  const rawLng = process.env.OFFICE_LNG?.trim();
+  const lat = Number(rawLat);
+  const lng = Number(rawLng);
   const radius = Number(process.env.OFFICE_RADIUS_METERS) || 100;
   const tolerance = Number(process.env.OFFICE_TOLERANCE_METERS) || 20;
 
-  if (Number.isNaN(lat) || Number.isNaN(lng)) {
+  if (!rawLat || !rawLng || !Number.isFinite(lat) || !Number.isFinite(lng)) {
     throw new AppError(500, 'Hệ thống chưa cấu hình tọa độ trụ sở (OFFICE_LAT, OFFICE_LNG).');
   }
 
@@ -67,7 +69,7 @@ const toAttendanceResponse = (record: any): AttendanceRecordResponse => {
   return {
     maChamCong: record.maChamCong,
     ngayLamViec: ngayStr,
-    checkinTime: record.checkinTime.toISOString(),
+    checkinTime: record.checkinTime ? new Date(record.checkinTime).toISOString() : null,
     checkOutTime: rawCheckOutTime ? new Date(rawCheckOutTime).toISOString() : null,
     khoangCachCheckIn: Number(rawKhoangCachIn),
     khoangCachCheckOut: rawKhoangCachOut !== null ? Number(rawKhoangCachOut) : null,
@@ -266,17 +268,28 @@ export const checkOut = async (
     soCong = 0.5;
   }
 
-  // 8. Cập nhật bản ghi ChamCong
-  const updated = await prisma.chamCong.update({
-    where: { maChamCong: record.maChamCong },
+  // 8. Cập nhật bản ghi ChamCong (atomic guard checkOutTime: null)
+  const updateResult = await prisma.chamCong.updateMany({
+    where: {
+      maChamCong: record.maChamCong,
+      checkOutTime: null,
+    },
     data: {
-      checkoutTime: now,
-      khoangCachCheckout: distance,
-      trangThaiCheckout: 'HOP_LE',
+      checkOutTime: now,
+      khoangCachCheckOut: distance,
+      trangThaiCheckOut: 'HOP_LE',
       soGioLamViec,
       soCong,
       isVeSom,
     },
+  });
+
+  if (updateResult.count === 0) {
+    throw new AppError(409, 'Bạn đã check-out cho ca làm việc hôm nay rồi.');
+  }
+
+  const updated = await prisma.chamCong.findUniqueOrThrow({
+    where: { maChamCong: record.maChamCong },
   });
 
   return toAttendanceResponse(updated);
@@ -342,10 +355,12 @@ export const getMyTimesheet = async (
     if (mapped.isVeSom) soLanVeSom += 1;
 
     const isPastDay = mapped.ngayLamViec < todayStr;
-    const isMissingCheckout = isPastDay && !mapped.checkOutTime;
+    const isMissingCheckout = isPastDay && mapped.trangThaiCheckIn === 'HOP_LE' && !mapped.checkOutTime;
     const isInvalidStatus =
-      mapped.trangThaiCheckIn !== 'HOP_LE' ||
-      (mapped.trangThaiCheckOut && mapped.trangThaiCheckOut !== 'HOP_LE');
+      mapped.trangThaiCheckIn === 'CONG_LOI' ||
+      mapped.trangThaiCheckIn === 'SAI_VI_TRI' ||
+      mapped.trangThaiCheckOut === 'CONG_LOI' ||
+      mapped.trangThaiCheckOut === 'SAI_VI_TRI';
 
     if (isMissingCheckout || isInvalidStatus) {
       soNgayCongLoi += 1;
