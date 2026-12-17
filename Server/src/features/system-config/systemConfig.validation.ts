@@ -93,6 +93,24 @@ export const validateSystemConfigs = (data: any): ValidationResult<SystemConfigD
     }
   }
 
+  if (data.viDoCongTy !== undefined) {
+    const raw = data.viDoCongTy;
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < -90 || raw > 90) {
+      errors.push({ field: 'viDoCongTy', message: 'Vĩ độ công ty phải là số nằm trong khoảng [-90, 90]' });
+    } else {
+      sanitizedData.viDoCongTy = raw;
+    }
+  }
+
+  if (data.kinhDoCongTy !== undefined) {
+    const raw = data.kinhDoCongTy;
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < -180 || raw > 180) {
+      errors.push({ field: 'kinhDoCongTy', message: 'Kinh độ công ty phải là số nằm trong khoảng [-180, 180]' });
+    } else {
+      sanitizedData.kinhDoCongTy = raw;
+    }
+  }
+
   if (
     sanitizedData.gioBatDauCa &&
     sanitizedData.gioKetThucCa &&

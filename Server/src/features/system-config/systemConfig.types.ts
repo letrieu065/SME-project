@@ -13,6 +13,8 @@ export interface SystemConfigDto {
   gioKetThucCa?: string;
   thoiGianChoPhepTrePhut?: number;
   soNgayPhepNamMacDinh?: number;
+  viDoCongTy?: number;
+  kinhDoCongTy?: number;
 }
 
 export interface SystemConfigResponse {

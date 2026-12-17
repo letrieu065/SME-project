@@ -328,6 +328,34 @@ export function CompanySettingsPanel({
             className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] focus:border-[#49a5c1] focus:outline-none"
           />
         </div>
+        <div>
+          <label className="mb-1.5 block text-[13px] font-semibold text-[#243447]">
+            Vĩ độ công ty (Latitude)
+          </label>
+          <input
+            type="number"
+            step="any"
+            min={-90}
+            max={90}
+            value={form.viDoCongTy}
+            onChange={(e) => setForm({ ...form, viDoCongTy: Number(e.target.value) })}
+            className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] focus:border-[#49a5c1] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-[13px] font-semibold text-[#243447]">
+            Kinh độ công ty (Longitude)
+          </label>
+          <input
+            type="number"
+            step="any"
+            min={-180}
+            max={180}
+            value={form.kinhDoCongTy}
+            onChange={(e) => setForm({ ...form, kinhDoCongTy: Number(e.target.value) })}
+            className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] focus:border-[#49a5c1] focus:outline-none"
+          />
+        </div>
       </div>
     </form>
   );

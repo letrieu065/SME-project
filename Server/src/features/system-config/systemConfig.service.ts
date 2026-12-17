@@ -16,6 +16,8 @@ const DEFAULT_CONFIG: Required<SystemConfigDto> = {
   gioKetThucCa: '17:30',
   thoiGianChoPhepTrePhut: 15,
   soNgayPhepNamMacDinh: 12,
+  viDoCongTy: 10.7769,
+  kinhDoCongTy: 106.7009,
 };
 
 const CONFIG_KEY = 'GLOBAL_SYSTEM_CONFIG';
@@ -51,6 +53,8 @@ export const updateSystemConfigs = async (configData: SystemConfigDto): Promise<
     ...(configData.gioKetThucCa !== undefined && { gioKetThucCa: configData.gioKetThucCa }),
     ...(configData.thoiGianChoPhepTrePhut !== undefined && { thoiGianChoPhepTrePhut: configData.thoiGianChoPhepTrePhut }),
     ...(configData.soNgayPhepNamMacDinh !== undefined && { soNgayPhepNamMacDinh: configData.soNgayPhepNamMacDinh }),
+    ...(configData.viDoCongTy !== undefined && { viDoCongTy: configData.viDoCongTy }),
+    ...(configData.kinhDoCongTy !== undefined && { kinhDoCongTy: configData.kinhDoCongTy }),
   };
 
   await prisma.$executeRaw`

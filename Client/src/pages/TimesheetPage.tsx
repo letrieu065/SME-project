@@ -42,6 +42,7 @@ function getCellBadgeClasses(status: TimesheetCellStatus): string {
 
 export function TimesheetPage() {
   const navigate = useNavigate();
+  const [isCreatingPeriod, setIsCreatingPeriod] = useState(false);
 
   const [data, setData] = useState<TimesheetData | null>(null);
   const [viewMode, setViewMode] = useState<'days' | 'hours'>('days');
@@ -130,6 +131,31 @@ export function TimesheetPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={isCreatingPeriod}
+              onClick={async () => {
+                setIsCreatingPeriod(true);
+                try {
+                  const now = new Date();
+                  const res = await attendanceService.createAttendancePeriod({
+                    thang: now.getMonth() + 1,
+                    nam: now.getFullYear(),
+                  });
+                  setToastMessage(res.message);
+                } catch (err) {
+                  setToastMessage(
+                    err instanceof Error ? err.message : 'Không thể khởi tạo kỳ công.',
+                  );
+                } finally {
+                  setIsCreatingPeriod(false);
+                }
+              }}
+              className="h-[40px] cursor-pointer rounded-[8px] border border-[#247b95] bg-white px-4 text-[14px] font-medium text-[#247b95] hover:bg-[#f0f9fc] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isCreatingPeriod ? 'Đang khởi tạo...' : 'Khởi tạo kỳ công'}
+            </button>
+
             <button
               type="button"
               onClick={() => setToastMessage('Đã xuất bảng công tháng 12/2026.')}

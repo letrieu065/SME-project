@@ -18,6 +18,8 @@ export interface CompanyInfoSettings {
   email: string;
   address: string;
   website: string;
+  viDoCongTy: number;
+  kinhDoCongTy: number;
 }
 
 export interface DepartmentRecord {

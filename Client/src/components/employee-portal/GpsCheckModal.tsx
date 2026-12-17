@@ -1,5 +1,5 @@
 import { AlertCircle, CheckCircle2, Loader2, MapPin } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isMockMode } from '../../services/apiClient';
 import type { GpsCheckPayload, TodayPersonalShift } from '../../types/employeePortal';
 import { Modal } from '../common/Modal';
@@ -27,22 +27,55 @@ export function GpsCheckModal({
   });
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const watchCleanupRef = useRef<(() => void) | null>(null);
 
   const detectLocation = () => {
+    watchCleanupRef.current?.();
+    watchCleanupRef.current = null;
+
     setGpsStatus('checking');
     setErrorMessage('');
 
     if (typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
+      const TARGET_ACCURACY_METERS = 50;
+      const WATCH_TIMEOUT_MS = 6000;
+      let bestSample: { lat: number; lng: number; accuracy: number } | null = null;
+      let settled = false;
+
+      const cleanup = () => {
+        if (settled) return;
+        settled = true;
+        navigator.geolocation.clearWatch(watchId);
+        window.clearTimeout(timeoutId);
+        watchCleanupRef.current = null;
+      };
+
+      const finishWithSample = (sample: { lat: number; lng: number; accuracy: number }) => {
+        cleanup();
+        setCoords(sample);
+        setGpsStatus('ready');
+      };
+
+      const watchId = navigator.geolocation.watchPosition(
         (pos) => {
-          setCoords({
+          const sample = {
             lat: Number(pos.coords.latitude.toFixed(6)),
             lng: Number(pos.coords.longitude.toFixed(6)),
             accuracy: Math.round(pos.coords.accuracy || 15),
-          });
-          setGpsStatus('ready');
+          };
+          if (!bestSample || sample.accuracy < bestSample.accuracy) {
+            bestSample = sample;
+          }
+          if (sample.accuracy <= TARGET_ACCURACY_METERS) {
+            finishWithSample(sample);
+          }
         },
         (err) => {
+          if (bestSample) {
+            finishWithSample(bestSample);
+            return;
+          }
+          cleanup();
           if (isMockMode) {
             setCoords({ lat: 20.9805, lng: 105.7874, accuracy: 15 });
             setGpsStatus('ready');
@@ -55,8 +88,25 @@ export function GpsCheckModal({
             );
           }
         },
-        { enableHighAccuracy: true, timeout: 8000 },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: WATCH_TIMEOUT_MS },
       );
+
+      const timeoutId = window.setTimeout(() => {
+        if (bestSample) {
+          finishWithSample(bestSample);
+        } else {
+          cleanup();
+          if (isMockMode) {
+            setCoords({ lat: 20.9805, lng: 105.7874, accuracy: 15 });
+            setGpsStatus('ready');
+          } else {
+            setGpsStatus('error');
+            setErrorMessage('Không thể xác định vị trí GPS. Vui lòng kiểm tra kết nối mạng/GPS và thử lại.');
+          }
+        }
+      }, WATCH_TIMEOUT_MS);
+
+      watchCleanupRef.current = cleanup;
     } else if (isMockMode) {
       setGpsStatus('ready');
     } else {
@@ -69,7 +119,12 @@ export function GpsCheckModal({
     if (isOpen) {
       setIsSubmitting(false);
       detectLocation();
+    } else {
+      watchCleanupRef.current?.();
     }
+    return () => {
+      watchCleanupRef.current?.();
+    };
   }, [isOpen]);
 
   const handleConfirm = async () => {

@@ -383,4 +383,19 @@ export const attendanceService = {
       rows: [],
     };
   },
+
+  async createAttendancePeriod(payload: {
+    thang: number;
+    nam: number;
+    soCongChuan?: number;
+  }): Promise<{ message: string }> {
+    if (isMockMode) {
+      return mockDelay({ message: `Khởi tạo kỳ công tháng ${payload.thang}/${payload.nam} thành công.` }, 240);
+    }
+    const res = await apiClient.post<ApiResponse<unknown>, typeof payload>(
+      '/attendance/periods',
+      payload,
+    );
+    return { message: res.message ?? `Khởi tạo kỳ công tháng ${payload.thang}/${payload.nam} thành công.` };
+  },
 };

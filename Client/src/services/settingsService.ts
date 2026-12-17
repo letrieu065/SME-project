@@ -55,6 +55,11 @@ export const settingsService = {
     const cfg = configRes.data ?? {};
     return {
       ...structuredClone(MOCK_SETTINGS_BUNDLE),
+      company: {
+        ...MOCK_SETTINGS_BUNDLE.company,
+        viDoCongTy: Number(cfg.viDoCongTy ?? MOCK_SETTINGS_BUNDLE.company.viDoCongTy),
+        kinhDoCongTy: Number(cfg.kinhDoCongTy ?? MOCK_SETTINGS_BUNDLE.company.kinhDoCongTy),
+      },
       departments,
       attendancePolicy: {
         ...MOCK_SETTINGS_BUNDLE.attendancePolicy,
@@ -97,6 +102,10 @@ export const settingsService = {
       settingsStore = { ...settingsStore, company: { ...payload } };
       return mockDelay(settingsStore.company, 260);
     }
+    await apiClient.put('/system/configs', {
+      viDoCongTy: payload.viDoCongTy,
+      kinhDoCongTy: payload.kinhDoCongTy,
+    });
     return payload;
   },
 

@@ -121,3 +121,33 @@ export const getMyTimesheet = async (req: AuthenticatedRequest, res: Response, n
     next(error);
   }
 };
+
+export const createAttendancePeriod = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const thang = Number(req.body?.thang);
+    const nam = Number(req.body?.nam);
+    const soCongChuan = req.body?.soCongChuan !== undefined ? Number(req.body.soCongChuan) : 22;
+
+    if (!Number.isInteger(thang) || thang < 1 || thang > 12) {
+      res.status(400).json({ success: false, message: 'Tháng phải là số nguyên từ 1 đến 12.' });
+      return;
+    }
+    if (!Number.isInteger(nam) || nam < 2000 || nam > 2100) {
+      res.status(400).json({ success: false, message: 'Năm không hợp lệ.' });
+      return;
+    }
+    if (!Number.isFinite(soCongChuan) || soCongChuan <= 0 || soCongChuan > 31) {
+      res.status(400).json({ success: false, message: 'Số công chuẩn phải lớn hơn 0 và không quá 31.' });
+      return;
+    }
+
+    const period = await attendanceService.createAttendancePeriod(thang, nam, soCongChuan);
+    sendSuccess(res, 201, `Khởi tạo kỳ công tháng ${thang}/${nam} thành công.`, period);
+  } catch (error) {
+    next(error);
+  }
+};

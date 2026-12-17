@@ -9,6 +9,8 @@ export const MOCK_SETTINGS_BUNDLE: SettingsBundle = {
     email: 'contact@ptithrm.vn',
     address: 'Km10, Đường Nguyễn Trãi, Q. Hà Đông, Hà Nội',
     website: 'https://ptithrm.vn',
+    viDoCongTy: 10.7769,
+    kinhDoCongTy: 106.7009,
   },
   departments: [
     {

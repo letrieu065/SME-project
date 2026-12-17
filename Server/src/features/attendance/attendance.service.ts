@@ -15,6 +15,7 @@ import {
 import { AttendanceStatus } from '../../types';
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../utils/app-error.util';
+import { getSystemConfigs } from '../system-config/systemConfig.service';
 import crypto from 'crypto';
 
 const EARTH_RADIUS_METERS = 6_371_000;
@@ -27,15 +28,19 @@ const generateMaChamCong = (): string => {
   return `CC${timePart}${randomPart}`;
 };
 
-const getOfficeConfig = () => {
+const getOfficeConfig = async () => {
+  const sysConfig = await getSystemConfigs();
+  const dbLat = Number(sysConfig.viDoCongTy);
+  const dbLng = Number(sysConfig.kinhDoCongTy);
+
   const rawLat = process.env.OFFICE_LAT?.trim();
   const rawLng = process.env.OFFICE_LNG?.trim();
-  const lat = Number(rawLat);
-  const lng = Number(rawLng);
+  const lat = Number.isFinite(dbLat) ? dbLat : Number(rawLat);
+  const lng = Number.isFinite(dbLng) ? dbLng : Number(rawLng);
   const radius = Number(process.env.OFFICE_RADIUS_METERS) || 100;
   const tolerance = Number(process.env.OFFICE_TOLERANCE_METERS) || 20;
 
-  if (!rawLat || !rawLng || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
     throw new AppError(500, 'Hệ thống chưa cấu hình tọa độ trụ sở (OFFICE_LAT, OFFICE_LNG).');
   }
 
@@ -117,7 +122,7 @@ export const checkIn = async (
   }
 
   // 2. Tính khoảng cách Haversine tới tọa độ trụ sở trong .env
-  const office = getOfficeConfig();
+  const office = await getOfficeConfig();
   const distance = calculateHaversineDistance(
     coords.latitude,
     coords.longitude,
@@ -215,7 +220,7 @@ export const checkOut = async (
   }
 
   // 3. Tính khoảng cách Haversine check-out & kiểm tra bán kính trụ sở
-  const office = getOfficeConfig();
+  const office = await getOfficeConfig();
   const distance = calculateHaversineDistance(
     coords.latitude,
     coords.longitude,
@@ -378,4 +383,30 @@ export const getMyTimesheet = async (
     soNgayCongLoi,
     danhSachChiTiet,
   };
+};
+
+export const createAttendancePeriod = async (thang: number, nam: number, soCongChuan = 22) => {
+  const existing = await prisma.kiCong.findFirst({
+    where: { thang, nam },
+  });
+
+  if (existing) {
+    throw new AppError(409, `Kỳ công tháng ${thang}/${nam} đã tồn tại.`);
+  }
+
+  const maKiCong = `${nam}-${String(thang).padStart(2, '0')}`;
+  const ngayBatDau = new Date(Date.UTC(nam, thang - 1, 1));
+  const ngayKetThuc = new Date(Date.UTC(nam, thang, 0));
+
+  return prisma.kiCong.create({
+    data: {
+      maKiCong,
+      thang,
+      nam,
+      ngayBatDau,
+      ngayKetThuc,
+      soCongChuan,
+      trangThai: 'MO',
+    },
+  });
 };

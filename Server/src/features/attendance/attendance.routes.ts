@@ -7,6 +7,7 @@
 import { Router } from 'express';
 import * as attendanceController from './attendance.controller';
 import { authenticate } from '../../middleware/auth.middleware';
+import { authorize } from '../../middleware/rbac.middleware';
 import { checkPeriodNotFrozen } from '../../middleware/freezeGuard.middleware';
 
 const router = Router();
@@ -32,5 +33,6 @@ router.post(
 
 router.get('/today', attendanceController.getTodayAttendance);
 router.get('/my-timesheet', attendanceController.getMyTimesheet);
+router.post('/periods', authorize(['HR', 'ADMIN']), attendanceController.createAttendancePeriod);
 
 export default router;
