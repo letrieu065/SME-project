@@ -112,25 +112,18 @@ export const payrollService = {
       return mockDelay({ ...period, rows }, 260);
     }
 
-    const { monthLabel, nam } = parsePeriodKey(periodKey);
-    const base = payrollStore[periodKey] ?? {
-      periodKey,
-      monthLabel,
-      year: nam,
-      status: 'uncalculated' as const,
-      statusLabel: 'Chưa tính lương',
-      statusNote: 'Sẵn sàng đối soát công và tính lương từ Backend.',
-      warningCount: 0,
-      warningMessage: '',
-      rows: [],
-    };
-    return {
-      ...structuredClone(base),
-      periodKey,
-      monthLabel,
-      year: nam,
-      rows: [],
-    };
+    const params = new URLSearchParams();
+    if (filters?.department && filters.department !== 'all') {
+      params.set('department', filters.department);
+    }
+    if (filters?.search?.trim()) {
+      params.set('search', filters.search.trim());
+    }
+    const qs = params.toString();
+    const res = await apiClient.get<ApiResponse<PayrollPeriodData>>(
+      `/payroll/periods/${encodeURIComponent(periodKey)}${qs ? `?${qs}` : ''}`,
+    );
+    return res.data;
   },
 
   async calculatePayroll(periodKey: string): Promise<PayrollPeriodData> {
@@ -156,7 +149,7 @@ export const payrollService = {
       return mockDelay(updated, 380);
     }
 
-    const { thang, nam, monthLabel } = parsePeriodKey(periodKey);
+    const { thang, nam } = parsePeriodKey(periodKey);
     const res = await apiClient.post<
       ApiResponse<{
         tongNhanVien: number;
@@ -168,17 +161,10 @@ export const payrollService = {
       { thang: number; nam: number }
     >('/payroll/calculate', { thang, nam });
 
-    const meta = mapStatusMeta('pending_approval');
+    const periodData = await this.getPayrollPeriod(periodKey);
     return {
-      periodKey,
-      monthLabel,
-      year: nam,
-      status: 'pending_approval',
-      statusLabel: meta.label,
+      ...periodData,
       statusNote: `Đã tính lương cho ${res.data.tongNhanVien} nhân viên (Tổng thực chi: ${res.data.tongLuongThucChiNet.toLocaleString('vi-VN')} đ).`,
-      warningCount: 0,
-      warningMessage: '',
-      rows: [],
     };
   },
 
@@ -287,11 +273,14 @@ export const payrollService = {
       return mockDelay(updated, 240);
     }
 
-    const res = await apiClient.post<ApiResponse<PayrollPeriodData>, typeof payload>(
-      `/payroll/periods/${encodeURIComponent(periodKey)}/employees/${encodeURIComponent(employeeId)}/adjustments`,
-      payload,
+    void periodKey;
+    void employeeId;
+    void payload;
+    throw new ApiClientError(
+      'Chức năng điều chỉnh lương phát sinh chưa được hỗ trợ trên Backend (thiếu bảng điều chỉnh lương).',
+      501,
+      'NOT_IMPLEMENTED',
     );
-    return res.data;
   },
 
   async deleteAdjustment(
@@ -317,10 +306,14 @@ export const payrollService = {
       return mockDelay(updated, 220);
     }
 
-    const res = await apiClient.delete<ApiResponse<PayrollPeriodData>>(
-      `/payroll/periods/${encodeURIComponent(periodKey)}/employees/${encodeURIComponent(employeeId)}/adjustments/${encodeURIComponent(adjustmentId)}`,
+    void periodKey;
+    void employeeId;
+    void adjustmentId;
+    throw new ApiClientError(
+      'Chức năng xóa khoản điều chỉnh lương chưa được hỗ trợ trên Backend.',
+      501,
+      'NOT_IMPLEMENTED',
     );
-    return res.data;
   },
 
   async getDataIssues(): Promise<PayrollDataIssue[]> {
@@ -396,5 +389,16 @@ export const payrollService = {
         statusLabel: w.trangThai || 'Công lỗi',
       })),
     };
+  },
+
+  async exportPayrollExcel(thang: number, nam: number): Promise<void> {
+    if (isMockMode) {
+      await mockDelay(undefined, 200);
+      return;
+    }
+    await apiClient.downloadBlob(
+      `/exports/payroll-excel?thang=${encodeURIComponent(thang)}&nam=${encodeURIComponent(nam)}`,
+      `bang-luong-${thang}-${nam}.xlsx`,
+    );
   },
 };

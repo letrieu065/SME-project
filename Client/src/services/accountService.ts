@@ -92,7 +92,7 @@ export const accountService = {
       );
     }
 
-    const res = await apiClient.get<ApiResponse<ServerUserAccountResponse[]>>('/users');
+    const res = await apiClient.get<ApiResponse<ServerUserAccountResponse[]>>('/users?limit=100');
     const allMapped = (res.data ?? []).map(mapServerUserToAccountRecord);
     const search = (filters?.search ?? '').trim().toLowerCase();
     const role = filters?.role ?? 'all';

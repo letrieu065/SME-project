@@ -158,7 +158,19 @@ export function TimesheetPage() {
 
             <button
               type="button"
-              onClick={() => setToastMessage('Đã xuất bảng công tháng 12/2026.')}
+              onClick={async () => {
+                const now = new Date();
+                const thang = now.getMonth() + 1;
+                const nam = now.getFullYear();
+                try {
+                  await attendanceService.exportTimesheetExcel(thang, nam);
+                  setToastMessage(`Đã xuất bảng công tháng ${thang}/${nam}.`);
+                } catch (err) {
+                  setToastMessage(
+                    err instanceof Error ? err.message : 'Không thể xuất file Excel bảng công.',
+                  );
+                }
+              }}
               className="h-[40px] cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[14px] font-medium text-[#243447] hover:bg-slate-50"
             >
               Xuất file

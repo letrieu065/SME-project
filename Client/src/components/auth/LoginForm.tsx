@@ -5,6 +5,7 @@ import {
   MOCK_EMPLOYEE_DEMO_CREDENTIALS,
   MOCK_MANAGER_DEMO_CREDENTIALS,
 } from '../../data/authMock';
+import { isMockMode } from '../../services/apiClient';
 import type { AsyncStatus } from '../../types/common';
 
 interface LoginFormProps {
@@ -68,6 +69,8 @@ export function LoginForm({
     setErrorMessage('');
   };
 
+  const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
   const handleSubmitLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage('');
@@ -75,7 +78,12 @@ export function LoginForm({
 
     const trimmedIdentifier = identifier.trim();
     if (!trimmedIdentifier) {
-      setErrorMessage('Vui lòng nhập email hoặc số điện thoại.');
+      setErrorMessage('Vui lòng nhập email.');
+      setStatus('error');
+      return;
+    }
+    if (!isValidEmail(trimmedIdentifier)) {
+      setErrorMessage('Email không đúng định dạng.');
       setStatus('error');
       return;
     }
@@ -104,7 +112,12 @@ export function LoginForm({
 
     const trimmedIdentifier = identifier.trim();
     if (!trimmedIdentifier) {
-      setErrorMessage('Vui lòng nhập email hoặc số điện thoại để khôi phục mật khẩu.');
+      setErrorMessage('Vui lòng nhập email để khôi phục mật khẩu.');
+      setStatus('error');
+      return;
+    }
+    if (!isValidEmail(trimmedIdentifier)) {
+      setErrorMessage('Email không đúng định dạng.');
       setStatus('error');
       return;
     }
@@ -163,7 +176,7 @@ export function LoginForm({
             </label>
             <input
               id="login-identifier"
-              type="text"
+              type="email"
               autoComplete="username"
               value={identifier}
               onChange={(event) => {
@@ -171,7 +184,7 @@ export function LoginForm({
                 if (errorMessage) setErrorMessage('');
                 if (noticeMessage) setNoticeMessage('');
               }}
-              placeholder="Email hoặc số điện thoại"
+              placeholder="Email"
               disabled={isLoading}
               className="h-[62px] w-full bg-[#e6faff] px-[22px] text-[20px] font-light text-[#243447] placeholder:font-extralight placeholder:text-[#8590a4] focus:ring-2 focus:ring-[#49a5c1] focus:outline-none disabled:opacity-60 sm:text-[23px]"
             />
@@ -205,33 +218,37 @@ export function LoginForm({
               </button>
             </div>
 
-            {/* Quick demo fillers + Forgot password link */}
+            {/* Quick demo fillers (mock mode only) + Forgot password link */}
             <div className="mt-[18px] flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleFillDemo}
-                  className="cursor-pointer text-xs font-medium text-[#49a5c1] hover:underline"
-                >
-                  Điền nhanh tài khoản HR
-                </button>
-                <span className="text-xs text-[#dce3ea]">|</span>
-                <button
-                  type="button"
-                  onClick={handleFillManagerDemo}
-                  className="cursor-pointer text-xs font-medium text-[#1b647a] hover:underline"
-                >
-                  Điền nhanh tài khoản Manager
-                </button>
-                <span className="text-xs text-[#dce3ea]">|</span>
-                <button
-                  type="button"
-                  onClick={handleFillEmployeeDemo}
-                  className="cursor-pointer text-xs font-medium text-[#247b95] hover:underline"
-                >
-                  Điền nhanh tài khoản Nhân viên
-                </button>
-              </div>
+              {isMockMode ? (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleFillDemo}
+                    className="cursor-pointer text-xs font-medium text-[#49a5c1] hover:underline"
+                  >
+                    Điền nhanh tài khoản HR
+                  </button>
+                  <span className="text-xs text-[#dce3ea]">|</span>
+                  <button
+                    type="button"
+                    onClick={handleFillManagerDemo}
+                    className="cursor-pointer text-xs font-medium text-[#1b647a] hover:underline"
+                  >
+                    Điền nhanh tài khoản Manager
+                  </button>
+                  <span className="text-xs text-[#dce3ea]">|</span>
+                  <button
+                    type="button"
+                    onClick={handleFillEmployeeDemo}
+                    className="cursor-pointer text-xs font-medium text-[#247b95] hover:underline"
+                  >
+                    Điền nhanh tài khoản Nhân viên
+                  </button>
+                </div>
+              ) : (
+                <span />
+              )}
               <button
                 type="button"
                 onClick={() => switchMode('forgot')}

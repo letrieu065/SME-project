@@ -84,13 +84,8 @@ export const attendanceService = {
       );
     }
 
-    const params = new URLSearchParams();
-    if (filters.department !== 'all') params.set('department', filters.department);
-    if (filters.search) params.set('search', filters.search);
-    const res = await apiClient.get<
-      ApiResponse<{ schedules: EmployeeWeeklySchedule[]; templates: ShiftTemplate[] }>
-    >(`/attendance/schedules?${params.toString()}`);
-    return res.data;
+    // Backend chưa có bảng ca làm việc / xếp ca trong schema.prisma
+    return { schedules: [], templates: [] };
   },
 
   async createShiftTemplate(payload: {
@@ -119,11 +114,12 @@ export const attendanceService = {
       return mockDelay(created, 260);
     }
 
-    const res = await apiClient.post<ApiResponse<ShiftTemplate>, typeof payload>(
-      '/attendance/shift-templates',
-      payload,
+    void payload;
+    throw new ApiClientError(
+      'Chức năng tạo mẫu ca chưa được hỗ trợ trên Backend (thiếu bảng ca làm việc).',
+      501,
+      'NOT_IMPLEMENTED',
     );
-    return res.data;
   },
 
   async assignShift(
@@ -155,9 +151,13 @@ export const attendanceService = {
       return;
     }
 
-    await apiClient.post<ApiResponse<null>, { employeeId: string; dayKey: string; shiftCode: string }>(
-      '/attendance/schedules/assign',
-      { employeeId, dayKey, shiftCode },
+    void employeeId;
+    void dayKey;
+    void shiftCode;
+    throw new ApiClientError(
+      'Chức năng gán ca chưa được hỗ trợ trên Backend (thiếu bảng xếp ca).',
+      501,
+      'NOT_IMPLEMENTED',
     );
   },
 
@@ -194,10 +194,19 @@ export const attendanceService = {
       return mockDelay({ items, stats }, 240);
     }
 
-    return {
-      items: [],
-      stats: { total: 0, onTime: 0, errors: 0 },
-    };
+    const now = new Date();
+    const params = new URLSearchParams({
+      thang: String(now.getMonth() + 1),
+      nam: String(now.getFullYear()),
+      search: filters.search,
+      department: filters.department,
+      status: filters.status,
+      onlyErrors: String(filters.onlyErrors),
+    });
+    const res = await apiClient.get<
+      ApiResponse<{ items: AttendanceLogRecord[]; stats: AttendanceLogStats }>
+    >(`/attendance/logs?${params.toString()}`);
+    return res.data;
   },
 
   async adjustAttendanceLog(
@@ -276,15 +285,15 @@ export const attendanceService = {
     }
 
     const now = new Date();
-    const thang = now.getMonth() + 1;
-    const nam = now.getFullYear();
-    return {
-      ...structuredClone(timesheetStore),
-      monthLabel: `Tháng ${thang}/${nam}`,
-      isLocked: false,
-      unresolvedErrorCount: 0,
-      rows: [],
-    };
+    const params = new URLSearchParams({
+      thang: String(now.getMonth() + 1),
+      nam: String(now.getFullYear()),
+      department,
+    });
+    const res = await apiClient.get<ApiResponse<TimesheetData>>(
+      `/attendance/timesheet?${params.toString()}`,
+    );
+    return res.data;
   },
 
   async adjustTimesheetCell(
@@ -344,11 +353,15 @@ export const attendanceService = {
       return mockDelay(timesheetStore, 260);
     }
 
-    const res = await apiClient.patch<
-      ApiResponse<TimesheetData>,
-      { employeeId: string; day: number; checkIn: string; checkOut: string }
-    >('/attendance/timesheet/cell', { employeeId, day, checkIn, checkOut });
-    return res.data;
+    void employeeId;
+    void day;
+    void checkIn;
+    void checkOut;
+    throw new ApiClientError(
+      'Vui lòng chỉnh sửa giờ công trực tiếp tại màn hình Nhật ký chấm công.',
+      501,
+      'NOT_IMPLEMENTED',
+    );
   },
 
   async lockTimesheet(options?: { force?: boolean }): Promise<TimesheetData> {
@@ -397,5 +410,16 @@ export const attendanceService = {
       payload,
     );
     return { message: res.message ?? `Khởi tạo kỳ công tháng ${payload.thang}/${payload.nam} thành công.` };
+  },
+
+  async exportTimesheetExcel(thang: number, nam: number): Promise<void> {
+    if (isMockMode) {
+      await mockDelay(undefined, 200);
+      return;
+    }
+    await apiClient.downloadBlob(
+      `/exports/timesheet-excel?thang=${encodeURIComponent(thang)}&nam=${encodeURIComponent(nam)}`,
+      `bang-cong-${thang}-${nam}.xlsx`,
+    );
   },
 };

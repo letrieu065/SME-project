@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { EmployeeLayout } from './components/employee-portal/EmployeeLayout';
 import { AppLayout } from './components/layout/AppLayout';
@@ -25,7 +25,7 @@ import { RequestsPage } from './pages/RequestsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TimesheetPage } from './pages/TimesheetPage';
 import { WorkSchedulePage } from './pages/WorkSchedulePage';
-import { authService, readStoredSession } from './services/authService';
+import { authService, clearStoredSession, readStoredSession } from './services/authService';
 import {
   getDefaultHomeRoute,
   hasHrPortalAccess,
@@ -35,6 +35,57 @@ import {
 
 export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => readStoredSession());
+  const [isVerifyingSession, setIsVerifyingSession] = useState<boolean>(() => Boolean(readStoredSession()));
+
+  useEffect(() => {
+    let active = true;
+    const stored = readStoredSession();
+    if (!stored) {
+      setIsVerifyingSession(false);
+      return;
+    }
+
+    authService
+      .getCurrentUser()
+      .then((user) => {
+        if (!active) return;
+        if (!user) {
+          clearStoredSession();
+          setSession(null);
+        } else {
+          setSession({ ...stored, user });
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        clearStoredSession();
+        setSession(null);
+      })
+      .finally(() => {
+        if (active) setIsVerifyingSession(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      clearStoredSession();
+      setSession(null);
+    };
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
+  }, []);
+
+  if (isVerifyingSession) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f4f7f9] text-sm text-[#526478]">
+        Đang xác thực phiên đăng nhập...
+      </div>
+    );
+  }
 
   const handleLogout = async () => {
     await authService.logout();

@@ -20,6 +20,7 @@ const toUserAccountResponse = (record: any): UserAccountResponse => ({
   maPB: record.nhanVien?.maPB,
   trangThai: record.trangThai,
   soLanDangNhapSai: record.soLanDangNhapSai,
+  roles: record.nhanVien?.vaiTro ? [record.nhanVien.vaiTro] : [],
 });
 
 export const getAllUsers = async (query: any): Promise<UserAccountResponse[]> => {

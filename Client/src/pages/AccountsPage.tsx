@@ -28,6 +28,7 @@ import {
   ACCOUNT_STATUS_OPTIONS,
 } from '../data/accountsMock';
 import { accountService } from '../services/accountService';
+import { isMockMode } from '../services/apiClient';
 import type {
   AccountFilterParams,
   AccountRecord,
@@ -371,17 +372,19 @@ export function AccountsPage() {
                                 <Eye className="h-4 w-4 text-[#247b95]" />
                                 <span>Xem chi tiết</span>
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  setRoleTarget(acc);
-                                }}
-                                className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px] text-[#243447] hover:bg-[#f5f7fa]"
-                              >
-                                <Shield className="h-4 w-4 text-[#247b95]" />
-                                <span>Thay đổi vai trò</span>
-                              </button>
+                              {isMockMode ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    setRoleTarget(acc);
+                                  }}
+                                  className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px] text-[#243447] hover:bg-[#f5f7fa]"
+                                >
+                                  <Shield className="h-4 w-4 text-[#247b95]" />
+                                  <span>Thay đổi vai trò</span>
+                                </button>
+                              ) : null}
                               <button
                                 type="button"
                                 onClick={() => {

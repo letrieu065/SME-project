@@ -66,3 +66,33 @@ export const getMyPayslip = async (req: AuthenticatedRequest, res: Response, nex
     next(error);
   }
 };
+
+export const getPayrollPeriod = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const periodKey = String(req.params.periodKey || '');
+    const search = typeof req.query.search === 'string' ? req.query.search : '';
+    const department = typeof req.query.department === 'string' ? req.query.department : 'all';
+    const result = await payrollService.getPayrollPeriod(periodKey, { search, department });
+    sendSuccess(res, 200, 'Lấy bảng lương kỳ thành công', result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const publishPayrollPeriod = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const periodKey = String(req.params.periodKey || '');
+    const result = await payrollService.publishPayrollPeriod(periodKey, req.user!.sub);
+    sendSuccess(res, 200, 'Công bố bảng lương thành công', result);
+  } catch (error) {
+    next(error);
+  }
+};

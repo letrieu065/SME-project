@@ -151,3 +151,68 @@ export const createAttendancePeriod = async (
     next(error);
   }
 };
+
+export const getAttendanceLogs = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const now = new Date();
+    const thang = Number(req.query.thang) || now.getMonth() + 1;
+    const nam = Number(req.query.nam) || now.getFullYear();
+    const search = typeof req.query.search === 'string' ? req.query.search : '';
+    const department = typeof req.query.department === 'string' ? req.query.department : 'all';
+    const status = typeof req.query.status === 'string' ? req.query.status : 'all';
+    const onlyErrors = req.query.onlyErrors === 'true';
+
+    const result = await attendanceService.getCompanyAttendanceLogs({
+      thang,
+      nam,
+      search,
+      department,
+      status,
+      onlyErrors,
+    });
+    sendSuccess(res, 200, 'Lấy nhật ký chấm công thành công.', result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const adjustAttendanceLog = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const id = String(req.params.id || '');
+    const { checkIn, checkOut, note } = req.body as {
+      checkIn?: string;
+      checkOut?: string;
+      note?: string;
+    };
+    const updated = await attendanceService.adjustAttendanceLog(id, { checkIn, checkOut, note });
+    sendSuccess(res, 200, 'Cập nhật bản ghi chấm công thành công.', updated);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getCompanyTimesheet = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const now = new Date();
+    const thang = Number(req.query.thang) || now.getMonth() + 1;
+    const nam = Number(req.query.nam) || now.getFullYear();
+    const department = typeof req.query.department === 'string' ? req.query.department : 'all';
+
+    const result = await attendanceService.getCompanyTimesheet({ thang, nam, department });
+    sendSuccess(res, 200, 'Lấy bảng công tháng thành công.', result);
+  } catch (error) {
+    next(error);
+  }
+};

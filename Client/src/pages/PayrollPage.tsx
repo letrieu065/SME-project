@@ -135,45 +135,17 @@ export function PayrollPage() {
     setToastMessage('Đã xóa khoản phát sinh.');
   };
 
-  const handleExportCsv = () => {
-    if (!periodData || periodData.rows.length === 0) return;
-    const header = [
-      'Nhân viên',
-      'Mã NV',
-      'Công',
-      'Lương CB',
-      'Phát sinh',
-      'Phụ cấp',
-      'Tiền OT',
-      'Bảo hiểm',
-      'Thuế',
-      'Thực nhận',
-    ];
-    const csvRows = periodData.rows.map((r) => [
-      r.employeeName,
-      r.employeeCode,
-      r.workDaysLabel,
-      r.baseSalary,
-      r.adjustmentTotal,
-      r.allowance,
-      r.overtimePay,
-      r.insurance,
-      r.tax,
-      r.netSalary,
-    ]);
-    const csv =
-      '\uFEFF' +
-      [header, ...csvRows]
-        .map((cols) => cols.map((v) => `"${String(v)}"`).join(','))
-        .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bang-luong-${periodKey}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setToastMessage(`Đã xuất bảng lương ${periodData.monthLabel}.`);
+  const handleExportCsv = async () => {
+    if (!periodData) return;
+    const [namStr, thangStr] = periodKey.split('-');
+    const nam = Number(namStr) || new Date().getFullYear();
+    const thang = Number(thangStr) || new Date().getMonth() + 1;
+    try {
+      await payrollService.exportPayrollExcel(thang, nam);
+      setToastMessage(`Đã xuất bảng lương ${periodData.monthLabel}.`);
+    } catch (err) {
+      setToastMessage(err instanceof Error ? err.message : 'Không thể xuất file Excel bảng lương.');
+    }
   };
 
   const rows = periodData?.rows ?? [];

@@ -410,3 +410,191 @@ export const createAttendancePeriod = async (thang: number, nam: number, soCongC
     },
   });
 };
+
+export const getCompanyAttendanceLogs = async (params: {
+  thang: number;
+  nam: number;
+  search: string;
+  department: string;
+  status: string;
+  onlyErrors: boolean;
+}) => {
+  const maKiCong = `${String(params.thang).padStart(2, '0')}-${params.nam}`;
+  const logs = await prisma.chamCong.findMany({
+    where: { maKiCong },
+    include: {
+      nhanVien: {
+        include: {
+          phongBan: true,
+        },
+      },
+    },
+    orderBy: [{ ngayLamViec: 'desc' }, { maNV: 'asc' }],
+    take: 500,
+  });
+
+  const mapped = logs.map((log) => {
+    const isError = log.trangThai === 'CONG_LOI' || log.trangThai === 'SAI_VI_TRI';
+    const derivedStatus = isError ? 'error' : log.isDiMuon ? 'late' : 'on_time';
+    return {
+      id: log.maChamCong,
+      employeeId: log.maNV,
+      employeeCode: log.maNV,
+      employeeName: log.nhanVien?.ten ?? log.maNV,
+      department: log.nhanVien?.phongBan?.tenPB ?? '—',
+      workDate: log.ngayLamViec.toISOString().slice(0, 10),
+      checkIn: log.checkinTime ? log.checkinTime.toISOString().slice(11, 16) : '--:--',
+      checkOut: log.checkOutTime ? log.checkOutTime.toISOString().slice(11, 16) : '--:--',
+      workHours: Number(log.soGioLamViec ?? 0),
+      status: derivedStatus,
+      note: log.ghiChu ?? '',
+    };
+  });
+
+  const searchLower = params.search.trim().toLowerCase();
+  const filtered = mapped.filter((item) => {
+    if (params.onlyErrors && item.status !== 'error') return false;
+    if (params.department !== 'all' && item.department !== params.department) return false;
+    if (params.status !== 'all' && item.status !== params.status) return false;
+    if (searchLower) {
+      return (
+        item.employeeName.toLowerCase().includes(searchLower) ||
+        item.employeeCode.toLowerCase().includes(searchLower)
+      );
+    }
+    return true;
+  });
+
+  return {
+    items: filtered,
+    stats: {
+      total: mapped.length,
+      onTime: mapped.filter((l) => l.status === 'on_time').length,
+      errors: mapped.filter((l) => l.status === 'error').length,
+    },
+  };
+};
+
+export const adjustAttendanceLog = async (
+  maChamCong: string,
+  payload: { checkIn?: string; checkOut?: string; note?: string }
+) => {
+  const existing = await prisma.chamCong.findUnique({
+    where: { maChamCong },
+    include: { kiCong: true, nhanVien: { include: { phongBan: true } } },
+  });
+  if (!existing) {
+    throw new AppError(404, 'Không tìm thấy bản ghi chấm công.');
+  }
+  if (existing.kiCong.trangThai !== 'MO') {
+    throw new AppError(400, 'Kỳ công đã chốt, không thể chỉnh sửa.');
+  }
+
+  const dateStr = existing.ngayLamViec.toISOString().slice(0, 10);
+  const parseTime = (hhmm?: string) => {
+    if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return undefined;
+    return new Date(`${dateStr}T${hhmm}:00.000Z`);
+  };
+
+  const nextCheckIn = parseTime(payload.checkIn) ?? existing.checkinTime;
+  const nextCheckOut = parseTime(payload.checkOut) ?? existing.checkOutTime;
+  let soGioLamViec = Number(existing.soGioLamViec ?? 0);
+  if (nextCheckIn && nextCheckOut && nextCheckOut > nextCheckIn) {
+    soGioLamViec = Math.round(((nextCheckOut.getTime() - nextCheckIn.getTime()) / 3600000) * 100) / 100;
+  }
+
+  const updated = await prisma.chamCong.update({
+    where: { maChamCong },
+    data: {
+      checkinTime: nextCheckIn,
+      checkOutTime: nextCheckOut,
+      soGioLamViec,
+      soCong: nextCheckIn && nextCheckOut ? (soGioLamViec >= 4 ? 1 : 0.5) : 0,
+      trangThai: nextCheckIn && nextCheckOut ? 'HOP_LE' : existing.trangThai,
+      ghiChu: payload.note ?? existing.ghiChu,
+    },
+  });
+
+  return {
+    id: updated.maChamCong,
+    employeeId: updated.maNV,
+    employeeCode: updated.maNV,
+    employeeName: existing.nhanVien?.ten ?? updated.maNV,
+    department: existing.nhanVien?.phongBan?.tenPB ?? '—',
+    workDate: dateStr,
+    checkIn: updated.checkinTime ? updated.checkinTime.toISOString().slice(11, 16) : '--:--',
+    checkOut: updated.checkOutTime ? updated.checkOutTime.toISOString().slice(11, 16) : '--:--',
+    workHours: Number(updated.soGioLamViec ?? 0),
+    status: updated.trangThai === 'CONG_LOI' || updated.trangThai === 'SAI_VI_TRI' ? 'error' : updated.isDiMuon ? 'late' : 'on_time',
+    note: updated.ghiChu ?? '',
+  };
+};
+
+export const getCompanyTimesheet = async (params: {
+  thang: number;
+  nam: number;
+  department: string;
+}) => {
+  const maKiCong = `${String(params.thang).padStart(2, '0')}-${params.nam}`;
+  const kiCong = await prisma.kiCong.findUnique({ where: { maKiCong } });
+  const employees = await prisma.nhanVien.findMany({
+    where: { trangThai: 'DANG_LAM_VIEC' },
+    include: { phongBan: true },
+    orderBy: { maNV: 'asc' },
+  });
+
+  const logs = await prisma.chamCong.findMany({
+    where: { maKiCong },
+  });
+
+  const daysInMonth = new Date(params.nam, params.thang, 0).getDate();
+  const logsByEmp = new Map<string, typeof logs>();
+  for (const l of logs) {
+    const arr = logsByEmp.get(l.maNV) ?? [];
+    arr.push(l);
+    logsByEmp.set(l.maNV, arr);
+  }
+
+  let unresolvedErrorCount = 0;
+  const rows = employees
+    .filter((emp) => params.department === 'all' || emp.phongBan?.tenPB === params.department)
+    .map((emp) => {
+      const empLogs = logsByEmp.get(emp.maNV) ?? [];
+      const cells: Record<number, { status: string; workDay: number; otHours: number }> = {};
+      let totalWorkDays = 0;
+      let totalOtHours = 0;
+
+      for (const l of empLogs) {
+        const day = l.ngayLamViec.getUTCDate();
+        const isErr = l.trangThai === 'CONG_LOI' || l.trangThai === 'SAI_VI_TRI';
+        if (isErr) unresolvedErrorCount += 1;
+        const workDay = Number(l.soCong ?? 0);
+        const otHours = Number(l.ot ?? 0);
+        totalWorkDays += workDay;
+        totalOtHours += otHours;
+        cells[day] = {
+          status: isErr ? 'error' : l.isDiMuon ? 'late' : 'present',
+          workDay,
+          otHours,
+        };
+      }
+
+      return {
+        employeeId: emp.maNV,
+        employeeCode: emp.maNV,
+        employeeName: emp.ten,
+        department: emp.phongBan?.tenPB ?? '—',
+        cells,
+        totalWorkDays,
+        totalOtHours,
+      };
+    });
+
+  return {
+    monthLabel: `Tháng ${params.thang}/${params.nam}`,
+    daysInMonth,
+    isLocked: kiCong ? kiCong.trangThai !== 'MO' : false,
+    unresolvedErrorCount,
+    rows,
+  };
+};

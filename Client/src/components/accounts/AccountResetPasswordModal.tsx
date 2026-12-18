@@ -1,5 +1,6 @@
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { isMockMode } from '../../services/apiClient';
 import type { AccountRecord } from '../../types/account';
 import { Modal } from '../common/Modal';
 
@@ -36,18 +37,20 @@ export function AccountResetPasswordModal({
     event.preventDefault();
     setErrorMessage('');
 
-    if (newPassword.length < 6) {
-      setErrorMessage('Mật khẩu mới phải có tối thiểu 6 ký tự.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setErrorMessage('Xác nhận mật khẩu mới không khớp.');
-      return;
+    if (isMockMode) {
+      if (newPassword.length < 6) {
+        setErrorMessage('Mật khẩu mới phải có tối thiểu 6 ký tự.');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        setErrorMessage('Xác nhận mật khẩu mới không khớp.');
+        return;
+      }
     }
 
     setIsSubmitting(true);
     try {
-      await onSubmit(account.id, newPassword);
+      await onSubmit(account.id, isMockMode ? newPassword : '');
       onClose();
     } catch (error) {
       setErrorMessage(

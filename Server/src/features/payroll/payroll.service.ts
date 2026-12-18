@@ -410,3 +410,117 @@ export const getMyPayslip = async (userId: string, kiLuong: string): Promise<Pay
     thucLinhNet: Number(payslip.luongThucNhan),
   };
 };
+
+const normalizeKiLuong = (periodKey: string): { kiLuong: string; thang: number; nam: number } => {
+  const parts = periodKey.split('-');
+  if (parts.length === 2 && parts[0].length === 4) {
+    const nam = Number(parts[0]);
+    const thang = Number(parts[1]);
+    return { kiLuong: `${String(thang).padStart(2, '0')}-${nam}`, thang, nam };
+  }
+  const thang = Number(parts[0]) || new Date().getMonth() + 1;
+  const nam = Number(parts[1]) || new Date().getFullYear();
+  return { kiLuong: `${String(thang).padStart(2, '0')}-${nam}`, thang, nam };
+};
+
+export const getPayrollPeriod = async (
+  periodKey: string,
+  filters?: { search?: string; department?: string }
+) => {
+  const { kiLuong, thang, nam } = normalizeKiLuong(periodKey);
+  const kiCong = await prisma.kiCong.findUnique({ where: { maKiCong: kiLuong } });
+  const records = await prisma.luong.findMany({
+    where: { kiLuong },
+    include: {
+      nhanVien: {
+        include: { phongBan: true },
+      },
+    },
+    orderBy: { maNV: 'asc' },
+  });
+
+  const searchLower = (filters?.search ?? '').trim().toLowerCase();
+  const dept = filters?.department ?? 'all';
+
+  const rows = records
+    .filter((r) => {
+      const deptName = r.nhanVien?.phongBan?.tenPB ?? '—';
+      if (dept !== 'all' && deptName !== dept) return false;
+      if (searchLower) {
+        return (
+          r.maNV.toLowerCase().includes(searchLower) ||
+          (r.nhanVien?.ten ?? '').toLowerCase().includes(searchLower)
+        );
+      }
+      return true;
+    })
+    .map((r) => ({
+      employeeId: r.maNV,
+      employeeCode: r.maNV,
+      employeeName: r.nhanVien?.ten ?? r.maNV,
+      department: r.nhanVien?.phongBan?.tenPB ?? '—',
+      workDaysLabel: `${Number(r.tongSoCong)}/${Number(r.congChuan)}`,
+      baseSalary: Number(r.luongCoBan),
+      adjustmentTotal: 0,
+      allowance: Number(r.phuCap),
+      overtimePay: Number(r.luongOT),
+      grossIncome: Number(r.tongThuNhapGross),
+      insurance: Number(r.baoHiem),
+      tax: Number(r.thue),
+      netSalary: Number(r.luongThucNhan),
+      adjustments: [],
+    }));
+
+  const hasPublished = records.some((r) => r.trangThai === 'DA_DUYET' || r.trangThai === 'DA_CHI_TRA');
+  const status =
+    records.length === 0
+      ? 'uncalculated'
+      : hasPublished
+      ? 'published'
+      : kiCong && kiCong.trangThai !== 'MO'
+      ? 'locked'
+      : 'pending_approval';
+
+  const statusLabel =
+    status === 'uncalculated'
+      ? 'Chưa tính lương'
+      : status === 'published'
+      ? 'Đã công bố'
+      : status === 'locked'
+      ? 'Đã khóa công'
+      : 'Chờ duyệt';
+
+  return {
+    periodKey,
+    monthLabel: `Tháng ${thang}/${nam}`,
+    year: nam,
+    status,
+    statusLabel,
+    statusNote:
+      records.length > 0
+        ? `Đã tải ${records.length} bản ghi lương từ hệ thống.`
+        : 'Chưa có dữ liệu tính lương cho kỳ này.',
+    warningCount: 0,
+    warningMessage: '',
+    rows,
+  };
+};
+
+export const publishPayrollPeriod = async (periodKey: string, nguoiDuyetMaNV: string) => {
+  const { kiLuong } = normalizeKiLuong(periodKey);
+  const count = await prisma.luong.count({ where: { kiLuong } });
+  if (count === 0) {
+    throw new AppError(400, 'Chưa có dữ liệu tính lương để công bố.');
+  }
+
+  await prisma.luong.updateMany({
+    where: { kiLuong },
+    data: {
+      trangThai: 'DA_DUYET',
+      nguoiDuyetMaNV,
+      ngayDuyet: new Date(),
+    },
+  });
+
+  return getPayrollPeriod(periodKey);
+};

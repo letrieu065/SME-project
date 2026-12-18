@@ -11,20 +11,13 @@ export const dashboardService = {
     }
 
     const [empRes, reqRes] = await Promise.all([
-      employeeService.getEmployees().catch(() => ({
-        items: [],
-        stats: { total: 0, active: 0, onLeave: 0, inactive: 0 },
-      })),
-      requestService
-        .getRequests({ scope: 'all', search: '', type: 'all', status: 'all' })
-        .catch(() => ({
-          items: [],
-          stats: { pending: 0, approved: 0, rejected: 0 },
-        })),
+      employeeService.getEmployees(),
+      requestService.getRequests({ scope: 'all', search: '', type: 'all', status: 'all' }),
     ]);
 
+    const todayIso = new Date().toISOString().slice(0, 10);
+
     return {
-      ...structuredClone(MOCK_DASHBOARD_OVERVIEW),
       kpis: [
         {
           id: 'kpi-employees',
@@ -40,7 +33,6 @@ export const dashboardService = {
           subtitle: `${reqRes.stats.approved} đã duyệt`,
           icon: 'requests',
         },
-        ...MOCK_DASHBOARD_OVERVIEW.kpis.slice(2),
       ],
       pendingRequests: reqRes.items
         .filter((r) => r.status === 'pending')
@@ -53,6 +45,20 @@ export const dashboardService = {
           status: 'pending',
           statusLabel: r.statusLabel,
         })),
+      todayShift: {
+        dateLabel: new Date().toLocaleDateString('vi-VN', {
+          weekday: 'long',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        }),
+        shiftName: 'Ca hành chính',
+        timeRange: '08:00 - 17:30',
+        employeeCount: empRes.stats.active,
+      },
+      attendanceQuality: [],
+      defaultSelectedDateIso: todayIso,
+      calendarSchedules: {},
     };
   },
 
@@ -61,6 +67,7 @@ export const dashboardService = {
       const found = MOCK_DASHBOARD_OVERVIEW.calendarSchedules[dateIso] ?? null;
       return mockDelay(found, 180);
     }
-    return MOCK_DASHBOARD_OVERVIEW.calendarSchedules[dateIso] ?? null;
+    void dateIso;
+    return null;
   },
 };

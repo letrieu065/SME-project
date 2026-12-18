@@ -17,4 +17,5 @@ export interface UserAccountResponse {
   maPB?: string;
   trangThai: AccountStatus;
   soLanDangNhapSai: number;
+  roles?: string[];
 }

@@ -33,6 +33,9 @@ router.post(
 
 router.get('/today', attendanceController.getTodayAttendance);
 router.get('/my-timesheet', attendanceController.getMyTimesheet);
+router.get('/logs', authorize(['HR', 'ADMIN', 'DIRECTOR']), attendanceController.getAttendanceLogs);
+router.patch('/logs/:id', authorize(['HR', 'ADMIN']), attendanceController.adjustAttendanceLog);
+router.get('/timesheet', authorize(['HR', 'ADMIN', 'DIRECTOR']), attendanceController.getCompanyTimesheet);
 router.post('/periods', authorize(['HR', 'ADMIN']), attendanceController.createAttendancePeriod);
 
 export default router;

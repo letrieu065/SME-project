@@ -47,33 +47,47 @@ export const settingsService = {
 
     const [departments, configRes] = await Promise.all([
       fetchServerDepartments(),
-      apiClient
-        .get<ApiResponse<Record<string, string | number>>>('/system/configs')
-        .catch(() => ({ success: true, data: {} as Record<string, string | number> })),
+      apiClient.get<ApiResponse<Record<string, string | number>>>('/system/configs'),
     ]);
 
     const cfg = configRes.data ?? {};
     return {
-      ...structuredClone(MOCK_SETTINGS_BUNDLE),
       company: {
-        ...MOCK_SETTINGS_BUNDLE.company,
-        viDoCongTy: Number(cfg.viDoCongTy ?? MOCK_SETTINGS_BUNDLE.company.viDoCongTy),
-        kinhDoCongTy: Number(cfg.kinhDoCongTy ?? MOCK_SETTINGS_BUNDLE.company.kinhDoCongTy),
+        name: 'PTIT HRM SME',
+        taxCode: '',
+        phone: '',
+        email: '',
+        address: '',
+        website: '',
+        viDoCongTy: Number(cfg.viDoCongTy ?? 0),
+        kinhDoCongTy: Number(cfg.kinhDoCongTy ?? 0),
       },
       departments,
+      roles: [],
+      permissions: [],
       attendancePolicy: {
-        ...MOCK_SETTINGS_BUNDLE.attendancePolicy,
-        lateGraceMinutes: Number(cfg.thoiGianChoPhepTrePhut ?? MOCK_SETTINGS_BUNDLE.attendancePolicy.lateGraceMinutes),
+        workStartTime: String(cfg.gioBatDauCa ?? '08:00'),
+        workEndTime: String(cfg.gioKetThucCa ?? '17:30'),
+        lateGraceMinutes: Number(cfg.thoiGianChoPhepTrePhut ?? 15),
+        earlyLeaveGraceMinutes: 0,
+        requireGpsCheckin: true,
+        shiftTemplates: [],
       },
       leavePolicy: {
-        ...MOCK_SETTINGS_BUNDLE.leavePolicy,
-        annualLeaveDays: Number(cfg.soNgayPhepNamMacDinh ?? MOCK_SETTINGS_BUNDLE.leavePolicy.annualLeaveDays),
+        annualLeaveDays: Number(cfg.soNgayPhepNamMacDinh ?? 12),
+        advanceNoticeDays: 1,
+        allowCarryOver: false,
+        maxCarryOverDays: 0,
+        requireAttachmentForSickLeave: false,
       },
       payrollPolicy: {
-        ...MOCK_SETTINGS_BUNDLE.payrollPolicy,
-        overtimeWeekdayRate: Number(cfg.heSoLuongOT ?? MOCK_SETTINGS_BUNDLE.payrollPolicy.overtimeWeekdayRate),
-        socialInsuranceRate: Number(cfg.tyLeBaoHiemBatBuoc ?? MOCK_SETTINGS_BUNDLE.payrollPolicy.socialInsuranceRate),
+        standardWorkDays: 22,
+        payrollDayOfMonth: 5,
+        overtimeWeekdayRate: Number(cfg.heSoLuongOT ?? 1.5),
+        overtimeWeekendRate: 2,
+        socialInsuranceRate: Math.round(Number(cfg.tyLeBaoHiemBatBuoc ?? 0.105) * 10000) / 100,
       },
+      activityLogs: [],
     };
   },
 
@@ -216,7 +230,12 @@ export const settingsService = {
       };
       return mockDelay(settingsStore.permissions, 240);
     }
-    return permissions;
+    void permissions;
+    throw new ApiClientError(
+      'Chức năng lưu phân quyền chưa được hỗ trợ trên Backend.',
+      501,
+      'NOT_IMPLEMENTED',
+    );
   },
 
   async saveAttendancePolicy(
@@ -265,7 +284,12 @@ export const settingsService = {
       };
       return mockDelay(nextList, 220);
     }
-    return settingsStore.attendancePolicy.shiftTemplates;
+    void template;
+    throw new ApiClientError(
+      'Chức năng quản lý ca mẫu chưa được hỗ trợ trên Backend.',
+      501,
+      'NOT_IMPLEMENTED',
+    );
   },
 
   async deleteShiftTemplate(id: string): Promise<ShiftTemplate[]> {
@@ -282,7 +306,12 @@ export const settingsService = {
       };
       return mockDelay(nextList, 220);
     }
-    return settingsStore.attendancePolicy.shiftTemplates;
+    void id;
+    throw new ApiClientError(
+      'Chức năng xóa ca mẫu chưa được hỗ trợ trên Backend.',
+      501,
+      'NOT_IMPLEMENTED',
+    );
   },
 
   async saveLeavePolicy(policy: LeavePolicySettings): Promise<LeavePolicySettings> {
@@ -308,7 +337,7 @@ export const settingsService = {
       '/system/configs',
       {
         heSoLuongOT: policy.overtimeWeekdayRate,
-        tyLeBaoHiemBatBuoc: policy.socialInsuranceRate,
+        tyLeBaoHiemBatBuoc: Math.round((policy.socialInsuranceRate / 100) * 10000) / 10000,
       },
     );
     return policy;
