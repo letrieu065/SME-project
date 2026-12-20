@@ -23,20 +23,8 @@ const TOKEN_EXPIRES_IN_SECONDS: number = Math.min(
 const MAX_FAILED_ATTEMPTS: number = Number(process.env.MAX_FAILED_ATTEMPTS) || 5;
 const MAX_OTP_ATTEMPTS = 5;
 const OTP_EXPIRES_MINUTES: number = Number(process.env.OTP_EXPIRES_MINUTES) || 5;
+const OTP_LOCK_MINUTES: number = Number(process.env.OTP_LOCK_MINUTES) || 15;
 const SALT_ROUNDS: number = Number(process.env.SALT_ROUNDS) || 10;
-
-const revokedBeforeMap = new Map<string, number>();
-const otpFailedAttemptsMap = new Map<string, number>();
-
-export const revokeUserTokens = (userId: string): void => {
-  revokedBeforeMap.set(userId, Math.floor(Date.now() / 1000));
-};
-
-export const isUserTokenRevoked = (userId: string, iat?: number): boolean => {
-  const revokedBefore = revokedBeforeMap.get(userId);
-  if (!revokedBefore || !iat) return false;
-  return iat < revokedBefore;
-};
 
 const hashOtp = (otp: string): string => crypto.createHash('sha256').update(otp).digest('hex');
 
@@ -115,6 +103,7 @@ export const login = async (credentials: LoginDto): Promise<LoginResponse> => {
     email: nhanVien.mail,
     maPB: nhanVien.maPB,
     roles,
+    tokenVersion: taiKhoan.tokenVersion,
   };
 
   const accessToken = jwt.sign(payload, JWT_SECRET, {
@@ -139,7 +128,10 @@ export const login = async (credentials: LoginDto): Promise<LoginResponse> => {
 };
 
 export const logout = async (userId: string): Promise<{ message: string }> => {
-  revokeUserTokens(userId);
+  await prisma.taiKhoan.update({
+    where: { maNV: userId },
+    data: { tokenVersion: { increment: 1 } },
+  });
   console.info(`[AUDIT][AUTH] Nhân viên ${userId} đã đăng xuất lúc ${new Date().toISOString()}`);
 
   return {
@@ -168,10 +160,10 @@ export const forgotPassword = async (email: string): Promise<{ message: string }
     data: {
       maOTP: hashedOtp,
       thoiGianHetHanOTP,
+      otpFailedAttempts: 0,
+      otpLockedUntil: null,
     },
   });
-
-  otpFailedAttemptsMap.delete(nhanVien.maNV);
 
   try {
     await sendOtpEmail(nhanVien.mail, nhanVien.ten, rawOtp, OTP_EXPIRES_MINUTES);
@@ -202,22 +194,56 @@ export const resetPassword = async (resetData: ResetPasswordDto): Promise<{ mess
     throw new AppError(403, 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên để mở khóa.');
   }
 
-  if (taiKhoan.thoiGianHetHanOTP < new Date()) {
+  const now = new Date();
+  if (taiKhoan.otpLockedUntil && taiKhoan.otpLockedUntil > now) {
+    throw new AppError(429, 'Mã OTP đã bị khóa tạm thời do nhập sai quá nhiều lần. Vui lòng yêu cầu mã mới sau.' );
+  }
+
+  if (taiKhoan.otpLockedUntil && taiKhoan.otpLockedUntil <= now) {
+    await prisma.taiKhoan.updateMany({
+      where: { maNV: nhanVien.maNV, otpLockedUntil: { lte: now } },
+      data: { otpLockedUntil: null, otpFailedAttempts: 0 },
+    });
+  }
+
+  if (taiKhoan.thoiGianHetHanOTP < now) {
     throw new AppError(400, 'Mã OTP đã hết hạn. Vui lòng yêu cầu gửi lại mã mới.');
   }
 
   const hashedInputOtp = hashOtp(resetData.otp);
   if (hashedInputOtp !== taiKhoan.maOTP) {
-    const attempts = (otpFailedAttemptsMap.get(nhanVien.maNV) ?? 0) + 1;
-    if (attempts >= MAX_OTP_ATTEMPTS) {
-      otpFailedAttemptsMap.delete(nhanVien.maNV);
-      await prisma.taiKhoan.update({
-        where: { maNV: nhanVien.maNV },
-        data: { maOTP: null, thoiGianHetHanOTP: null },
+    const attemptResult = await prisma.taiKhoan.updateMany({
+      where: {
+        maNV: nhanVien.maNV,
+        maOTP: taiKhoan.maOTP,
+        thoiGianHetHanOTP: { gte: now },
+        OR: [{ otpLockedUntil: null }, { otpLockedUntil: { lte: now } }],
+      },
+      data: { otpFailedAttempts: { increment: 1 } },
+    });
+
+    if (attemptResult.count === 0) {
+      throw new AppError(400, 'Mã OTP không hợp lệ hoặc đã hết hạn.');
+    }
+
+    const updatedAccount = await prisma.taiKhoan.findUnique({
+      where: { maNV: nhanVien.maNV },
+      select: { otpFailedAttempts: true },
+    });
+
+    if ((updatedAccount?.otpFailedAttempts ?? 0) >= MAX_OTP_ATTEMPTS) {
+      await prisma.taiKhoan.updateMany({
+        where: { maNV: nhanVien.maNV, maOTP: taiKhoan.maOTP },
+        data: {
+          maOTP: null,
+          thoiGianHetHanOTP: null,
+          otpFailedAttempts: 0,
+          otpLockedUntil: new Date(now.getTime() + OTP_LOCK_MINUTES * 60 * 1000),
+        },
       });
       throw new AppError(400, 'Bạn đã nhập sai OTP quá nhiều lần. Vui lòng yêu cầu mã OTP mới.');
     }
-    otpFailedAttemptsMap.set(nhanVien.maNV, attempts);
+
     throw new AppError(400, 'Mã OTP không chính xác.');
   }
 
@@ -227,23 +253,24 @@ export const resetPassword = async (resetData: ResetPasswordDto): Promise<{ mess
     where: {
       maNV: nhanVien.maNV,
       maOTP: hashedInputOtp,
-      thoiGianHetHanOTP: { gte: new Date() },
+      thoiGianHetHanOTP: { gte: now },
       trangThai: { not: 'BI_KHOA' },
+      OR: [{ otpLockedUntil: null }, { otpLockedUntil: { lte: now } }],
     },
     data: {
       password: newPasswordHash,
       maOTP: null,
       thoiGianHetHanOTP: null,
+      otpFailedAttempts: 0,
+      otpLockedUntil: null,
       soLanDangNhapSai: 0,
+      tokenVersion: { increment: 1 },
     },
   });
 
   if (consumeResult.count === 0) {
     throw new AppError(400, 'Mã OTP không hợp lệ hoặc đã được sử dụng.');
   }
-
-  otpFailedAttemptsMap.delete(nhanVien.maNV);
-  revokeUserTokens(nhanVien.maNV);
 
   return {
     message: 'Đặt lại mật khẩu thành công.',
@@ -290,6 +317,7 @@ export const changePassword = async (userId: string, passwordData: ChangePasswor
     where: { maNV: userId },
     data: {
       password: newPasswordHash,
+      tokenVersion: { increment: 1 },
     },
   });
 

@@ -5,7 +5,7 @@
  */
 
 import prisma from '../../config/prisma';
-import { SystemConfigDto, SystemConfigResponse } from './systemConfig.types';
+import { PermissionFeatureRow, SystemConfigDto, SystemConfigResponse } from './systemConfig.types';
 
 const DEFAULT_CONFIG: Required<SystemConfigDto> = {
   mucGiamTruBanThan: 15_500_000,
@@ -13,14 +13,18 @@ const DEFAULT_CONFIG: Required<SystemConfigDto> = {
   tyLeBaoHiemBatBuoc: 0.105,
   heSoLuongOT: 1.5,
   gioBatDauCa: '08:00',
-  gioKetThucCa: '17:30',
+  gioKetThucCa: '17:00',
   thoiGianChoPhepTrePhut: 15,
   soNgayPhepNamMacDinh: 12,
   viDoCongTy: 10.7769,
   kinhDoCongTy: 106.7009,
+  officeRadiusMeters: 100,
+  gpsMaxAccuracyMeters: 50,
+  gpsToleranceMeters: 20,
 };
 
 const CONFIG_KEY = 'GLOBAL_SYSTEM_CONFIG';
+const PERMISSIONS_KEY = 'GLOBAL_PERMISSION_MATRIX';
 
 const ensureConfigTable = async (): Promise<void> => {
   await prisma.$executeRawUnsafe(`
@@ -55,6 +59,9 @@ export const updateSystemConfigs = async (configData: SystemConfigDto): Promise<
     ...(configData.soNgayPhepNamMacDinh !== undefined && { soNgayPhepNamMacDinh: configData.soNgayPhepNamMacDinh }),
     ...(configData.viDoCongTy !== undefined && { viDoCongTy: configData.viDoCongTy }),
     ...(configData.kinhDoCongTy !== undefined && { kinhDoCongTy: configData.kinhDoCongTy }),
+    ...(configData.officeRadiusMeters !== undefined && { officeRadiusMeters: configData.officeRadiusMeters }),
+    ...(configData.gpsMaxAccuracyMeters !== undefined && { gpsMaxAccuracyMeters: configData.gpsMaxAccuracyMeters }),
+    ...(configData.gpsToleranceMeters !== undefined && { gpsToleranceMeters: configData.gpsToleranceMeters }),
   };
 
   await prisma.$executeRaw`
@@ -65,4 +72,23 @@ export const updateSystemConfigs = async (configData: SystemConfigDto): Promise<
   `;
 
   return nextConfig;
+};
+
+export const getPermissions = async (): Promise<PermissionFeatureRow[]> => {
+  await ensureConfigTable();
+  const rows = await prisma.$queryRaw<Array<{ value: unknown }>>`
+    SELECT value FROM system_configs WHERE key = ${PERMISSIONS_KEY} LIMIT 1
+  `;
+  return Array.isArray(rows[0]?.value) ? rows[0].value as PermissionFeatureRow[] : [];
+};
+
+export const updatePermissions = async (permissions: PermissionFeatureRow[]): Promise<PermissionFeatureRow[]> => {
+  await ensureConfigTable();
+  await prisma.$executeRaw`
+    INSERT INTO system_configs (key, value, updated_at)
+    VALUES (${PERMISSIONS_KEY}, ${JSON.stringify(permissions)}::jsonb, NOW())
+    ON CONFLICT (key) DO UPDATE
+    SET value = EXCLUDED.value, updated_at = NOW()
+  `;
+  return permissions;
 };

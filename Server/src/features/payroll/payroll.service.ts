@@ -5,6 +5,7 @@
  */
 
 import prisma from '../../config/prisma';
+import { Decimal } from '@prisma/client/runtime/client';
 import { AppError } from '../../utils/app-error.util';
 import { getSystemConfigs } from '../system-config/systemConfig.service';
 import {
@@ -14,11 +15,6 @@ import {
   PayrollCalculateSummaryResponse,
   PayslipResponse,
 } from './payroll.types';
-
-const GIAM_TRU_BAN_THAN = 15_500_000;
-const GIAM_TRU_PHU_THUOC = 6_200_000;
-const TY_LE_BAO_HIEM = 0.105;
-const HE_SO_OT = 1.5;
 
 const ERROR_ATTENDANCE_STATUSES = new Set(['CONG_LOI', 'SAI_VI_TRI', 'VANG_KHONG_PHEP']);
 
@@ -61,6 +57,98 @@ const calculateProgressiveTax2026 = (taxableIncome: number): number => {
   }
 
   return tax;
+};
+
+const roundDecimal = (value: Decimal): Decimal => value.toDecimalPlaces(2);
+export const roundMoney = (value: number | Decimal): number => roundDecimal(new Decimal(value)).toNumber();
+
+export interface PayrollCalculationInput {
+  luongCoBan: number;
+  phuCap: number;
+  congChuan: number;
+  tongSoCong: number;
+  tongGioOT: number;
+  soNguoiPhuThuoc: number;
+}
+
+export interface PayrollCalculationConfig {
+  tyLeBaoHiemBatBuoc: number;
+  mucGiamTruBanThan: number;
+  mucGiamTruPhuThuoc: number;
+  heSoLuongOT: number;
+}
+
+export interface PayrollCalculationResult {
+  luongThoiGian: number;
+  luongOT: number;
+  tongThuNhapGross: number;
+  baoHiem: number;
+  giamTruGiaCanh: number;
+  thuNhapTinhThue: number;
+  thue: number;
+  luongThucNhan: number;
+}
+
+export const calculatePayrollAmounts = (
+  input: PayrollCalculationInput,
+  config: PayrollCalculationConfig,
+): PayrollCalculationResult => {
+  if (!Number.isFinite(input.congChuan) || input.congChuan <= 0) {
+    throw new AppError(500, 'Số công chuẩn phải lớn hơn 0 để tính lương');
+  }
+  if (!Number.isFinite(config.tyLeBaoHiemBatBuoc) || config.tyLeBaoHiemBatBuoc < 0 || config.tyLeBaoHiemBatBuoc > 1) {
+    throw new AppError(500, 'Cấu hình tỷ lệ bảo hiểm không hợp lệ');
+  }
+  if (!Number.isFinite(config.mucGiamTruBanThan) || config.mucGiamTruBanThan < 0 ||
+      !Number.isFinite(config.mucGiamTruPhuThuoc) || config.mucGiamTruPhuThuoc < 0 ||
+      !Number.isFinite(config.heSoLuongOT) || config.heSoLuongOT <= 0) {
+    throw new AppError(500, 'Cấu hình tính lương không hợp lệ');
+  }
+
+  const luongCoBan = new Decimal(input.luongCoBan);
+  const luongThoiGian = roundDecimal(luongCoBan.div(input.congChuan).mul(input.tongSoCong));
+  const luongOT = roundDecimal(
+    luongCoBan.div(new Decimal(input.congChuan).mul(8)).mul(config.heSoLuongOT).mul(input.tongGioOT),
+  );
+  const tongThuNhapGross = roundDecimal(luongThoiGian.plus(input.phuCap).plus(luongOT));
+  const baoHiem = roundDecimal(luongCoBan.mul(config.tyLeBaoHiemBatBuoc));
+  const giamTruGiaCanh = roundDecimal(
+    new Decimal(config.mucGiamTruBanThan).plus(new Decimal(input.soNguoiPhuThuoc).mul(config.mucGiamTruPhuThuoc)),
+  );
+  const taxableBeforeFloor = tongThuNhapGross.minus(baoHiem).minus(giamTruGiaCanh);
+  const thuNhapTinhThue = roundDecimal(taxableBeforeFloor.lt(0) ? new Decimal(0) : taxableBeforeFloor);
+  const thue = roundDecimal(new Decimal(calculateProgressiveTax2026(thuNhapTinhThue.toNumber())));
+  const netBeforeFloor = tongThuNhapGross.minus(baoHiem).minus(thue);
+  const luongThucNhan = roundDecimal(netBeforeFloor.lt(0) ? new Decimal(0) : netBeforeFloor);
+
+  return {
+    luongThoiGian: luongThoiGian.toNumber(),
+    luongOT: luongOT.toNumber(),
+    tongThuNhapGross: tongThuNhapGross.toNumber(),
+    baoHiem: baoHiem.toNumber(),
+    giamTruGiaCanh: giamTruGiaCanh.toNumber(),
+    thuNhapTinhThue: thuNhapTinhThue.toNumber(),
+    thue: thue.toNumber(),
+    luongThucNhan: luongThucNhan.toNumber(),
+  };
+};
+
+export const assertPublishablePayrollStatuses = (
+  rows: Array<{ maNV: string; trangThai: string }>,
+  nguoiDuyetMaNV: string,
+): void => {
+  if (rows.some((row) => row.trangThai === 'DA_CHI_TRA')) {
+    throw new AppError(409, 'Kỳ lương đã có bản ghi đã chi trả, không thể công bố lại');
+  }
+  if (rows.some((row) => row.trangThai === 'DA_DUYET')) {
+    throw new AppError(409, 'Kỳ lương đã được duyệt, không thể công bố lại');
+  }
+  if (rows.some((row) => row.trangThai !== 'NHAP')) {
+    throw new AppError(409, 'Kỳ lương chỉ được chuyển từ NHAP sang DA_DUYET');
+  }
+  if (rows.some((row) => row.maNV === nguoiDuyetMaNV)) {
+    throw new AppError(409, 'Không thể tự duyệt bảng lương của chính mình; cần người duyệt chéo');
+  }
 };
 
 export const auditAttendancePreview = async (period: PayrollPeriodDto): Promise<AuditPreviewResponse> => {
@@ -246,19 +334,35 @@ export const calculatePayroll = async (
     }
 
     const sysConfig = await getSystemConfigs();
-    const congChuan = Number(kiCong.soCongChuan) > 0 ? Number(kiCong.soCongChuan) : 22;
+    const congChuan = Number(kiCong.soCongChuan);
+    if (!Number.isFinite(congChuan) || congChuan <= 0) {
+      throw new AppError(500, 'Kỳ công có số công chuẩn không hợp lệ');
+    }
 
     const employees = await tx.nhanVien.findMany({
     where: {
       trangThai: 'DANG_LAM_VIEC',
       hopDongs: {
-        some: { trangThai: 'HIEU_LUC' },
+        some: {
+          trangThai: 'HIEU_LUC',
+          ngayBatDau: { lte: kiCong.ngayKetThuc },
+          OR: [
+            { ngayKetThuc: null },
+            { ngayKetThuc: { gte: kiCong.ngayBatDau } },
+          ],
+        },
       },
     },
     include: {
       hopDongs: {
-        where: { trangThai: 'HIEU_LUC' },
-        take: 1,
+        where: {
+          trangThai: 'HIEU_LUC',
+          ngayBatDau: { lte: kiCong.ngayKetThuc },
+          OR: [
+            { ngayKetThuc: null },
+            { ngayKetThuc: { gte: kiCong.ngayBatDau } },
+          ],
+        },
       },
       chamCongs: {
         where: { maKiCong: kiCong.maKiCong },
@@ -274,6 +378,9 @@ export const calculatePayroll = async (
   const payrollItems = employees
     .filter((emp) => emp.hopDongs.length > 0)
     .map((emp) => {
+      if (emp.hopDongs.length > 1) {
+        throw new AppError(409, `Nhân viên ${emp.maNV} có nhiều hợp đồng giao nhau trong kỳ lương`);
+      }
       const hopDong = emp.hopDongs[0];
       const tongSoCong = emp.chamCongs.reduce((sum, cc) => sum + Number(cc.soCong), 0);
       const tongGioOT = emp.chamCongs.reduce((sum, cc) => sum + Number(cc.ot), 0);
@@ -281,21 +388,27 @@ export const calculatePayroll = async (
       const luongCoBan = Number(hopDong.luongCoBan);
       const phuCap = Number(hopDong.phuCap);
 
-      const luongThoiGian = Math.round((luongCoBan / congChuan) * tongSoCong);
-      const luongOT = Math.round((luongCoBan / (congChuan * 8)) * Number(sysConfig.heSoLuongOT) * tongGioOT);
-      const tongThuNhapGross = luongThoiGian + phuCap + luongOT;
+      const amounts = calculatePayrollAmounts(
+        {
+          luongCoBan,
+          phuCap,
+          congChuan,
+          tongSoCong,
+          tongGioOT,
+          soNguoiPhuThuoc: emp.soNguoiPhuThuoc,
+        },
+        {
+          tyLeBaoHiemBatBuoc: Number(sysConfig.tyLeBaoHiemBatBuoc),
+          mucGiamTruBanThan: Number(sysConfig.mucGiamTruBanThan),
+          mucGiamTruPhuThuoc: Number(sysConfig.mucGiamTruPhuThuoc),
+          heSoLuongOT: Number(sysConfig.heSoLuongOT),
+        },
+      );
 
-      const baoHiem = Math.round(luongCoBan * Number(sysConfig.tyLeBaoHiemBatBuoc));
-      const giamTruGiaCanh =
-        Number(sysConfig.mucGiamTruBanThan) + emp.soNguoiPhuThuoc * Number(sysConfig.mucGiamTruPhuThuoc);
-      const thuNhapTinhThue = Math.max(0, tongThuNhapGross - baoHiem - giamTruGiaCanh);
-      const thue = Math.round(calculateProgressiveTax2026(thuNhapTinhThue));
-      const luongThucNhan = Math.max(0, tongThuNhapGross - baoHiem - thue);
-
-      tongQuyLuongGross += tongThuNhapGross;
-      tongBaoHiem += baoHiem;
-      tongThueTNCN += thue;
-      tongLuongThucChiNet += luongThucNhan;
+      tongQuyLuongGross += amounts.tongThuNhapGross;
+      tongBaoHiem += amounts.baoHiem;
+      tongThueTNCN += amounts.thue;
+      tongLuongThucChiNet += amounts.luongThucNhan;
 
       return {
         maNV: emp.maNV,
@@ -307,14 +420,7 @@ export const calculatePayroll = async (
         soNguoiPhuThuoc: emp.soNguoiPhuThuoc,
         luongCoBan,
         phuCap,
-        luongThoiGian,
-        luongOT,
-        tongThuNhapGross,
-        baoHiem,
-        giamTruGiaCanh,
-        thuNhapTinhThue,
-        thue,
-        luongThucNhan,
+        ...amounts,
         nguoiTinhMaNV: nguoiTinhMaNV ?? null,
       };
     });
@@ -361,11 +467,12 @@ export const calculatePayroll = async (
 };
 
 export const getMyPayslip = async (userId: string, kiLuong: string): Promise<PayslipResponse> => {
+  const normalizedKiLuong = normalizeKiLuong(kiLuong).kiLuong;
   const payslip = await prisma.luong.findUnique({
     where: {
       maNV_kiLuong: {
         maNV: userId,
-        kiLuong,
+        kiLuong: normalizedKiLuong,
       },
     },
     include: {
@@ -411,16 +518,14 @@ export const getMyPayslip = async (userId: string, kiLuong: string): Promise<Pay
   };
 };
 
-const normalizeKiLuong = (periodKey: string): { kiLuong: string; thang: number; nam: number } => {
-  const parts = periodKey.split('-');
-  if (parts.length === 2 && parts[0].length === 4) {
-    const nam = Number(parts[0]);
-    const thang = Number(parts[1]);
-    return { kiLuong: `${String(thang).padStart(2, '0')}-${nam}`, thang, nam };
+export const normalizeKiLuong = (periodKey: string): { kiLuong: string; thang: number; nam: number } => {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(periodKey.trim());
+  if (!match) {
+    throw new AppError(400, 'Kỳ lương phải đúng định dạng YYYY-MM');
   }
-  const thang = Number(parts[0]) || new Date().getMonth() + 1;
-  const nam = Number(parts[1]) || new Date().getFullYear();
-  return { kiLuong: `${String(thang).padStart(2, '0')}-${nam}`, thang, nam };
+  const nam = Number(match[1]);
+  const thang = Number(match[2]);
+  return { kiLuong: `${nam}-${match[2]}`, thang, nam };
 };
 
 export const getPayrollPeriod = async (
@@ -508,18 +613,27 @@ export const getPayrollPeriod = async (
 
 export const publishPayrollPeriod = async (periodKey: string, nguoiDuyetMaNV: string) => {
   const { kiLuong } = normalizeKiLuong(periodKey);
-  const count = await prisma.luong.count({ where: { kiLuong } });
-  if (count === 0) {
-    throw new AppError(400, 'Chưa có dữ liệu tính lương để công bố.');
-  }
-
-  await prisma.luong.updateMany({
-    where: { kiLuong },
-    data: {
-      trangThai: 'DA_DUYET',
-      nguoiDuyetMaNV,
-      ngayDuyet: new Date(),
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT ma_nv FROM luong WHERE ki_luong = ${kiLuong} FOR UPDATE`;
+    const rows = await tx.luong.findMany({
+      where: { kiLuong },
+      select: { maNV: true, trangThai: true },
+    });
+    if (rows.length === 0) {
+      throw new AppError(400, 'Chưa có dữ liệu tính lương để công bố.');
+    }
+    assertPublishablePayrollStatuses(rows, nguoiDuyetMaNV);
+    const result = await tx.luong.updateMany({
+      where: { kiLuong, trangThai: 'NHAP' },
+      data: {
+        trangThai: 'DA_DUYET',
+        nguoiDuyetMaNV,
+        ngayDuyet: new Date(),
+      },
+    });
+    if (result.count !== rows.length) {
+      throw new AppError(409, 'Trạng thái bảng lương đã thay đổi, vui lòng thử lại');
+    }
   });
 
   return getPayrollPeriod(periodKey);

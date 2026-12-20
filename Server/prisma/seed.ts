@@ -213,7 +213,191 @@ async function main() {
     data: { truongPhongMaNV: 'NV010' },
   });
 
-  console.log('Đã seed thành công 3 phòng ban, 5 nhân viên, 5 tài khoản và 5 hợp đồng!');
+  // 4. Seed Kỳ công (KiCong) các tháng 10, 11, 12 năm 2026
+  const periods = [
+    {
+      maKiCong: '2026-10',
+      thang: 10,
+      nam: 2026,
+      ngayBatDau: new Date('2026-10-01'),
+      ngayKetThuc: new Date('2026-10-31'),
+      soCongChuan: 22,
+      trangThai: 'DA_KHOA' as const,
+      nguoiChotMaNV: 'NV001',
+      thoiGianChot: new Date('2026-11-02T09:00:00Z'),
+    },
+    {
+      maKiCong: '2026-11',
+      thang: 11,
+      nam: 2026,
+      ngayBatDau: new Date('2026-11-01'),
+      ngayKetThuc: new Date('2026-11-30'),
+      soCongChuan: 21,
+      trangThai: 'DA_KHOA' as const,
+      nguoiChotMaNV: 'NV001',
+      thoiGianChot: new Date('2026-12-02T09:00:00Z'),
+    },
+    {
+      maKiCong: '2026-12',
+      thang: 12,
+      nam: 2026,
+      ngayBatDau: new Date('2026-12-01'),
+      ngayKetThuc: new Date('2026-12-31'),
+      soCongChuan: 23,
+      trangThai: 'MO' as const,
+      nguoiChotMaNV: null,
+      thoiGianChot: null,
+    },
+  ];
+
+  const savedPeriodIds: Record<string, string> = {};
+  for (const p of periods) {
+    const saved = await prisma.kiCong.upsert({
+      where: { thang_nam: { thang: p.thang, nam: p.nam } },
+      update: { trangThai: p.trangThai, soCongChuan: p.soCongChuan },
+      create: p,
+    });
+    savedPeriodIds[p.maKiCong] = saved.maKiCong;
+  }
+
+  // 5. Seed Chấm công (ChamCong) cho các nhân viên hiện có trong tháng 10, 11, 12/2026
+  const allEmployees = await prisma.nhanVien.findMany({
+    include: { hopDongs: { take: 1 } },
+  });
+  const empIds = allEmployees.map((e) => e.maNV);
+  const sampleDays = [1, 2, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16];
+  for (const p of periods) {
+    for (const maNV of empIds) {
+      for (const day of sampleDays) {
+        const dd = String(day).padStart(2, '0');
+        const mm = String(p.thang).padStart(2, '0');
+        const dateStr = `${p.nam}-${mm}-${dd}`;
+        const maChamCong = `CC-${p.nam}${mm}${dd}-${maNV}`;
+        const isLate = day === 6 && maNV === 'NV002';
+        const isError = day === 12 && maNV === 'NV003' && p.maKiCong === '2026-12';
+
+        await prisma.chamCong.upsert({
+          where: { maChamCong },
+          update: {},
+          create: {
+            maChamCong,
+            maNV,
+            maKiCong: savedPeriodIds[p.maKiCong],
+            ngayLamViec: new Date(`${dateStr}T00:00:00.000Z`),
+            checkinTime: new Date(`${dateStr}T${isLate ? '08:25' : '08:00'}:00.000Z`),
+            checkOutTime: isError ? null : new Date(`${dateStr}T17:30:00.000Z`),
+            soGioLamViec: isError ? 0 : 8,
+            soCong: isError ? 0 : 1,
+            ot: day === 8 && maNV === 'NV010' ? 2 : 0,
+            isDiMuon: isLate,
+            isVeSom: false,
+            trangThai: isError ? 'CONG_LOI' : 'HOP_LE',
+            ghiChu: isError ? 'Thiếu dữ liệu check-out' : isLate ? 'Đi muộn 25 phút' : null,
+          },
+        });
+      }
+    }
+  }
+
+  // 6. Seed Bảng lương (Luong) cho kỳ 2026-10 (DA_CHI_TRA) và 2026-11 (DA_DUYET)
+  const payrollConfigs = [
+    { kiLuong: savedPeriodIds['2026-10'], congChuan: 22, trangThai: 'DA_CHI_TRA' as const },
+    { kiLuong: savedPeriodIds['2026-11'], congChuan: 21, trangThai: 'DA_DUYET' as const },
+  ];
+  const empContracts = allEmployees
+    .filter((e) => e.hopDongs.length > 0)
+    .map((e) => ({
+      maNV: e.maNV,
+      maHopDong: e.hopDongs[0].maHopDong,
+      luongCoBan: Number(e.hopDongs[0].luongCoBan),
+      phuCap: Number(e.hopDongs[0].phuCap),
+    }));
+
+  for (const cfg of payrollConfigs) {
+    for (const ec of empContracts) {
+      const gross = ec.luongCoBan + ec.phuCap;
+      const baoHiem = Math.round(ec.luongCoBan * 0.105);
+      const giamTru = 11000000;
+      const thuNhapTinhThue = Math.max(0, gross - baoHiem - giamTru);
+      const thue = Math.round(thuNhapTinhThue * 0.05);
+      const net = gross - baoHiem - thue;
+
+      await prisma.luong.upsert({
+        where: { maNV_kiLuong: { maNV: ec.maNV, kiLuong: cfg.kiLuong } },
+        update: {},
+        create: {
+          maNV: ec.maNV,
+          kiLuong: cfg.kiLuong,
+          maHopDong: ec.maHopDong,
+          congChuan: cfg.congChuan,
+          tongSoCong: cfg.congChuan,
+          tongGioOT: ec.maNV === 'NV010' ? 2 : 0,
+          soNguoiPhuThuoc: 0,
+          luongCoBan: ec.luongCoBan,
+          phuCap: ec.phuCap,
+          luongThoiGian: ec.luongCoBan,
+          luongOT: 0,
+          tongThuNhapGross: gross,
+          baoHiem,
+          giamTruGiaCanh: giamTru,
+          thuNhapTinhThue,
+          thue,
+          luongThucNhan: net,
+          trangThai: cfg.trangThai,
+          nguoiTinhMaNV: 'NV001',
+          nguoiDuyetMaNV: 'NV001',
+          ngayDuyet: new Date(),
+        },
+      });
+    }
+  }
+
+  // 7. Seed Đơn từ (Don)
+  const sampleRequests = [
+    {
+      maDon: 'DON-202612-001',
+      maNV: 'NV002',
+      loai: 'NGHI_PHEP_NAM' as const,
+      ngayBatDau: new Date('2026-12-22'),
+      ngayKetThuc: new Date('2026-12-23'),
+      lyDo: 'Nghỉ phép năm về quê có việc gia đình',
+      trangThai: 'CHO_DUYET' as const,
+    },
+    {
+      maDon: 'DON-202612-002',
+      maNV: 'NV003',
+      loai: 'GIAI_TRINH_QUEN_CHAM_CONG' as const,
+      ngayBatDau: new Date('2026-12-12'),
+      ngayKetThuc: new Date('2026-12-12'),
+      maChamCong: 'CC-20261212-NV003',
+      lyDo: 'Quên bấm check-out lúc 17:30 do họp gấp',
+      trangThai: 'CHO_DUYET' as const,
+    },
+    {
+      maDon: 'DON-202611-003',
+      maNV: 'NV010',
+      loai: 'LAM_THEM_GIO_OT' as const,
+      ngayBatDau: new Date('2026-11-08'),
+      ngayKetThuc: new Date('2026-11-08'),
+      soGioOT: 2,
+      lyDo: 'Triển khai release hệ thống cuối tuần',
+      trangThai: 'DA_DUYET' as const,
+      maNguoiDuyet: 'NV001',
+      ngayDuyet: new Date('2026-11-09T09:00:00Z'),
+    },
+  ];
+
+  for (const r of sampleRequests) {
+    await prisma.don.upsert({
+      where: { maDon: r.maDon },
+      update: r.loai === 'GIAI_TRINH_QUEN_CHAM_CONG'
+        ? { maChamCong: r.maChamCong }
+        : {},
+      create: r,
+    });
+  }
+
+  console.log('Đã seed thành công dữ liệu phòng ban, nhân viên, kỳ công, chấm công, bảng lương và đơn từ!');
 }
 
 main()

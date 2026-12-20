@@ -71,6 +71,10 @@ export const getAllContracts = async (
 export const createContract = async (
   contractData: CreateContractDto
 ): Promise<ContractResponse> => {
+  if (contractData.luongCoBan <= 0) {
+    throw new AppError(400, 'Lương cơ bản phải lớn hơn 0');
+  }
+
   return prisma.$transaction(async (tx) => {
     const existingContract = await tx.hopDong.findUnique({
       where: { maHopDong: contractData.maHopDong },
@@ -128,6 +132,10 @@ export const updateContract = async (
   contractId: string,
   updateData: UpdateContractDto
 ): Promise<ContractResponse> => {
+  if (updateData.luongCoBan !== undefined && updateData.luongCoBan <= 0) {
+    throw new AppError(400, 'Lương cơ bản phải lớn hơn 0');
+  }
+
   // 1. Kiểm tra hợp đồng có tồn tại không
   const existingContract = await prisma.hopDong.findUnique({
     where: { maHopDong: contractId },

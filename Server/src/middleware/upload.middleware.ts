@@ -4,11 +4,12 @@
  * @module middleware/upload
  */
 
-import { Response, NextFunction } from 'express';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const multer = require('multer');
-import { AuthenticatedRequest } from '../types';
+import { NextFunction, Request, Response } from 'express';
+import multer, { FileFilterCallback } from 'multer';
 import { AppError } from '../utils/app-error.util';
+
+export const PROOF_FILE_FIELD = 'fileMinhChung';
+export const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
 const ALLOWED_MIME_TYPES = new Set([
   'image/jpeg',
@@ -17,36 +18,60 @@ const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
 ]);
 
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
+type ProofFile = Pick<Express.Multer.File, 'originalname' | 'mimetype' | 'size' | 'buffer'>;
+
+export const validateProofFile = (file: ProofFile): string | undefined => {
+  const extension = (file.originalname || '').split('.').pop()?.toLowerCase();
+  const expectedMimeByExtension: Record<string, string[]> = {
+    jpg: ['image/jpeg'],
+    jpeg: ['image/jpeg'],
+    png: ['image/png'],
+    webp: ['image/webp'],
+    pdf: ['application/pdf'],
+  };
+  const extensionValid = extension !== undefined && extension in expectedMimeByExtension;
+  const mimeMatchesExtension = extensionValid && expectedMimeByExtension[extension].includes(file.mimetype);
+  if (!ALLOWED_MIME_TYPES.has(file.mimetype) || !mimeMatchesExtension) {
+    return 'Định dạng tệp không hợp lệ. Chỉ chấp nhận JPEG, PNG, WEBP hoặc PDF.';
+  }
+  if (file.size > MAX_FILE_SIZE_BYTES) {
+    return 'Kích thước tệp tin vượt quá giới hạn tối đa 5MB.';
+  }
+  return undefined;
+};
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: MAX_FILE_SIZE_BYTES,
   },
-  fileFilter: (_req: any, file: any, cb: any) => {
-    const extValid = /\.(jpe?g|png|webp|pdf)$/i.test(file.originalname || '');
-    if (!ALLOWED_MIME_TYPES.has(file.mimetype) || !extValid) {
-      cb(new AppError(400, 'Định dạng tệp không hợp lệ. Chỉ chấp nhận JPEG, PNG, WEBP hoặc PDF.'));
+  fileFilter: (_req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
+    const validationError = validateProofFile(file);
+    if (validationError) {
+      cb(new AppError(400, validationError));
       return;
     }
     cb(null, true);
   },
-}).single('fileMinhChung');
+}).single(PROOF_FILE_FIELD);
 
 /**
  * Middleware cấu hình tiếp nhận tệp tin đính kèm cho đơn từ (Multer middleware).
  */
 export const uploadProofFile = (
-  req: AuthenticatedRequest,
+  req: Request,
   res: Response,
   next: NextFunction
 ): void => {
   upload(req, res, (err: unknown) => {
-    if (err && typeof err === 'object' && 'name' in err && (err as any).name === 'MulterError') {
-      const multerErr = err as { code?: string; message?: string };
+    if (err instanceof multer.MulterError) {
+      const multerErr = err as multer.MulterError;
       if (multerErr.code === 'LIMIT_FILE_SIZE') {
         next(new AppError(400, 'Kích thước tệp tin vượt quá giới hạn tối đa 5MB.'));
+        return;
+      }
+      if (multerErr.code === 'LIMIT_UNEXPECTED_FILE') {
+        next(new AppError(400, `Tên trường tệp không hợp lệ. Hãy dùng '${PROOF_FILE_FIELD}'.`));
         return;
       }
       next(new AppError(400, `Lỗi tải lên tệp tin: ${multerErr.message ?? 'Không hợp lệ'}`));
@@ -65,7 +90,7 @@ export const uploadProofFile = (
       return;
     }
 
-    const file = (req as any).file as { buffer?: Buffer; mimetype?: string } | undefined;
+    const file = req.file as Express.Multer.File | undefined;
     if (file?.buffer && file.buffer.length >= 4) {
       const b = file.buffer;
       const isJpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;

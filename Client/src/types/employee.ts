@@ -38,6 +38,7 @@ export interface EmployeeRecord {
   dependentsCount?: number;
   remainingLeaveDays: number;
   contracts: EmployeeContractSummary[];
+  emailDeliveryStatus?: 'SENT' | 'PENDING_RETRY';
 }
 
 export interface EmployeeStats {
@@ -61,7 +62,6 @@ export interface CreateEmployeePayload {
   email: string;
   phone: string;
   role: EmployeeRole;
-  password: string;
   department: string;
   maPB?: string;
   jobTitle: string;

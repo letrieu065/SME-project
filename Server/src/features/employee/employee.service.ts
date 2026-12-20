@@ -5,6 +5,7 @@
  */
 
 import bcrypt from 'bcrypt';
+import crypto from 'crypto';
 import prisma from '../../config/prisma';
 import { AppError } from '../../utils/app-error.util';
 import {
@@ -15,8 +16,18 @@ import {
   PaginatedEmployeesResponse,
 } from './employee.types';
 import { JwtUserPayload, Role } from '../../types';
+import { sendWelcomeAccountEmail } from '../../utils/mailer.util';
 
 const BCRYPT_SALT_ROUNDS = 10;
+const TEMP_PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+
+const generateTemporaryPassword = (length = 16): string => {
+  let password = '';
+  for (let index = 0; index < length; index += 1) {
+    password += TEMP_PASSWORD_ALPHABET[crypto.randomInt(TEMP_PASSWORD_ALPHABET.length)];
+  }
+  return password;
+};
 
 const mapToEmployeeResponse = (record: any): EmployeeResponse => ({
   maNV: record.maNV,
@@ -121,10 +132,9 @@ export const getEmployeeById = async (
 };
 
 export const createEmployee = async (employeeData: CreateEmployeeDto): Promise<EmployeeResponse> => {
-  const vaiTro: Role =
-    employeeData.roles && employeeData.roles.length > 0 ? employeeData.roles[0] : 'EMPLOYEE';
-
-  const hashedPassword = await bcrypt.hash(employeeData.cccd, BCRYPT_SALT_ROUNDS);
+  const vaiTro: Role = employeeData.roles?.[0] ?? 'EMPLOYEE';
+  const temporaryPassword = generateTemporaryPassword();
+  const hashedPassword = await bcrypt.hash(temporaryPassword, BCRYPT_SALT_ROUNDS);
 
   const createdEmployee = await prisma.$transaction(async (tx) => {
     // 1. Kiểm tra trùng lặp
@@ -185,7 +195,20 @@ export const createEmployee = async (employeeData: CreateEmployeeDto): Promise<E
     });
   });
 
-  return mapToEmployeeResponse(createdEmployee);
+  let emailDeliveryStatus: 'SENT' | 'PENDING_RETRY' = 'SENT';
+  try {
+    await sendWelcomeAccountEmail(
+      employeeData.mail,
+      employeeData.ten,
+      employeeData.maNV,
+      temporaryPassword,
+    );
+  } catch (error) {
+    emailDeliveryStatus = 'PENDING_RETRY';
+    console.error('[MAILER] Không thể gửi email chào mừng; cần gửi lại mật khẩu tạm thời.', error instanceof AppError ? error.message : error);
+  }
+
+  return { ...mapToEmployeeResponse(createdEmployee), emailDeliveryStatus };
 };
 
 export const updateMyProfile = async (

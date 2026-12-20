@@ -65,6 +65,14 @@ export const validateCreateRequest = (data: any, file?: any): ValidationResult<C
     errors.push({ field: 'anhMinhChung', message: 'Đơn nghỉ ốm bắt buộc phải đính kèm ảnh/tệp minh chứng' });
   }
 
+  const maChamCong = typeof data.maChamCong === 'string' ? data.maChamCong.trim() : undefined;
+  if (maChamCong !== undefined && (maChamCong.length === 0 || maChamCong.length > 30)) {
+    errors.push({ field: 'maChamCong', message: 'Mã chấm công không hợp lệ' });
+  }
+  if (loai === 'GIAI_TRINH_QUEN_CHAM_CONG' && !maChamCong) {
+    errors.push({ field: 'maChamCong', message: 'Đơn giải trình phải chọn đúng mã chấm công cần sửa' });
+  }
+
   let soGioOT: number | undefined;
   if (loai === 'LAM_THEM_GIO_OT') {
     const parsedOT = Number(data.soGioOT);
@@ -89,6 +97,7 @@ export const validateCreateRequest = (data: any, file?: any): ValidationResult<C
       lyDo,
       soGioOT,
       isEmergency: data.isEmergency === true || data.isEmergency === 'true',
+      maChamCong,
     },
     errors: [],
   };

@@ -4,10 +4,56 @@
  * @module features/system-config/validation
  */
 
-import { SystemConfigDto } from './systemConfig.types';
+import { PermissionFeatureRow, PermissionLevel, PermissionModuleName, PermissionRoleLabel, SystemConfigDto } from './systemConfig.types';
 import { FieldError, ValidationResult } from '../../types';
 
 const TIME_HH_MM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+const PERMISSION_MODULES: PermissionModuleName[] = ['Nhân sự', 'Yêu cầu', 'Chấm công', 'Tiền lương'];
+const PERMISSION_ROLES: PermissionRoleLabel[] = ['Quản trị viên', 'Nhân sự', 'Quản lý', 'Kế toán', 'Nhân viên'];
+const PERMISSION_LEVELS: PermissionLevel[] = ['full', 'department', 'none'];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export const validatePermissions = (data: unknown): ValidationResult<PermissionFeatureRow[]> => {
+  if (!Array.isArray(data)) {
+    return { isValid: false, errors: [{ field: 'body', message: 'Danh sách phân quyền không hợp lệ' }] };
+  }
+
+  const errors: FieldError[] = [];
+  const sanitized: PermissionFeatureRow[] = [];
+  data.forEach((item, index) => {
+    if (!isRecord(item)) {
+      errors.push({ field: `[${index}]`, message: 'Dòng phân quyền không hợp lệ' });
+      return;
+    }
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
+    const module = typeof item.module === 'string' ? item.module : '';
+    const featureName = typeof item.featureName === 'string' ? item.featureName.trim() : '';
+    const levels = item.levels;
+    if (!id || !featureName || !PERMISSION_MODULES.includes(module as PermissionModuleName) || !isRecord(levels)) {
+      errors.push({ field: `[${index}]`, message: 'Thông tin chức năng phân quyền không hợp lệ' });
+      return;
+    }
+
+    const normalizedLevels = {} as Record<PermissionRoleLabel, PermissionLevel>;
+    for (const role of PERMISSION_ROLES) {
+      const level = levels[role];
+      if (!PERMISSION_LEVELS.includes(level as PermissionLevel)) {
+        errors.push({ field: `[${index}].levels.${role}`, message: 'Mức quyền không hợp lệ' });
+      } else {
+        normalizedLevels[role] = level as PermissionLevel;
+      }
+    }
+    if (Object.keys(normalizedLevels).length === PERMISSION_ROLES.length) {
+      sanitized.push({ id, module: module as PermissionModuleName, featureName, levels: normalizedLevels });
+    }
+  });
+
+  return errors.length > 0
+    ? { isValid: false, errors }
+    : { isValid: true, sanitizedData: sanitized, errors: [] };
+};
 
 export const validateSystemConfigs = (data: any): ValidationResult<SystemConfigDto> => {
   const errors: FieldError[] = [];
@@ -81,6 +127,17 @@ export const validateSystemConfigs = (data: any): ValidationResult<SystemConfigD
       errors.push({ field: 'thoiGianChoPhepTrePhut', message: 'Thời gian cho phép trễ (phút) phải là số nguyên không âm' });
     } else {
       sanitizedData.thoiGianChoPhepTrePhut = raw;
+    }
+  }
+
+  for (const field of ['officeRadiusMeters', 'gpsMaxAccuracyMeters', 'gpsToleranceMeters'] as const) {
+    if (data[field] !== undefined) {
+      const raw = data[field];
+      if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) {
+        errors.push({ field, message: `${field} phải là số lớn hơn 0` });
+      } else {
+        sanitizedData[field] = raw;
+      }
     }
   }
 

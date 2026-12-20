@@ -116,6 +116,9 @@ export const TaiKhoanScalarFieldEnum = {
   soLanDangNhapSai: 'soLanDangNhapSai',
   maOTP: 'maOTP',
   thoiGianHetHanOTP: 'thoiGianHetHanOTP',
+  otpFailedAttempts: 'otpFailedAttempts',
+  otpLockedUntil: 'otpLockedUntil',
+  tokenVersion: 'tokenVersion',
   ngayCapNhat: 'ngayCapNhat'
 } as const
 

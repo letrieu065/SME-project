@@ -1,8 +1,7 @@
 export type RequestType =
   | 'leave'
   | 'overtime'
-  | 'attendance_explanation'
-  | 'other';
+  | 'attendance_explanation';
 
 export type RequestStatus = 'pending' | 'approved' | 'rejected';
 
@@ -34,6 +33,7 @@ export interface RequestRecord {
   extraDetailLabel?: string;
   extraDetailValue?: string;
   attachmentName?: string;
+  maChamCong?: string | null;
   approverName: string;
   reviewNote?: string;
   timeline: RequestTimelineStep[];
@@ -60,7 +60,7 @@ export interface CreateRequestPayload {
   endDate?: string;
   startTime?: string;
   endTime?: string;
-  customTitle?: string;
+  maChamCong?: string;
   reason: string;
   attachmentName?: string;
   attachmentFile?: File;

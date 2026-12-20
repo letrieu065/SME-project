@@ -17,12 +17,12 @@ router.use(authenticate);
 router.patch('/profile/me', employeeController.updateMyProfile);
 
 // Quản lý xem danh sách nhân sự (HR, Admin xem tất cả; Manager xem phòng ban mình)
-router.get('/', authorize(['HR', 'ADMIN', 'MANAGER']), employeeController.getAllEmployees);
+router.get('/', authorize(['HR', 'ADMIN', 'MANAGER', 'DIRECTOR']), employeeController.getAllEmployees);
 
 // Tiếp nhận nhân sự mới
 router.post('/', authorize(['HR', 'ADMIN']), employeeController.createEmployee);
 
 // Xem chi tiết hồ sơ
-router.get('/:id', authorize(['HR', 'ADMIN', 'MANAGER', 'EMPLOYEE']), employeeController.getEmployeeById);
+router.get('/:id', authorize(['HR', 'ADMIN', 'MANAGER', 'DIRECTOR', 'EMPLOYEE']), employeeController.getEmployeeById);
 
 export default router;

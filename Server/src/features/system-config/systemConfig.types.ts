@@ -15,8 +15,22 @@ export interface SystemConfigDto {
   soNgayPhepNamMacDinh?: number;
   viDoCongTy?: number;
   kinhDoCongTy?: number;
+  officeRadiusMeters?: number;
+  gpsMaxAccuracyMeters?: number;
+  gpsToleranceMeters?: number;
 }
 
 export interface SystemConfigResponse {
   [key: string]: string | number;
+}
+
+export type PermissionLevel = 'full' | 'department' | 'none';
+export type PermissionRoleLabel = 'Quản trị viên' | 'Nhân sự' | 'Quản lý' | 'Kế toán' | 'Nhân viên';
+export type PermissionModuleName = 'Nhân sự' | 'Yêu cầu' | 'Chấm công' | 'Tiền lương';
+
+export interface PermissionFeatureRow {
+  id: string;
+  module: PermissionModuleName;
+  featureName: string;
+  levels: Record<PermissionRoleLabel, PermissionLevel>;
 }

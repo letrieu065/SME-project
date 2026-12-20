@@ -45,9 +45,10 @@ export const settingsService = {
       return mockDelay(settingsStore, 240);
     }
 
-    const [departments, configRes] = await Promise.all([
+    const [departments, configRes, permissionsRes] = await Promise.all([
       fetchServerDepartments(),
       apiClient.get<ApiResponse<Record<string, string | number>>>('/system/configs'),
+      apiClient.get<ApiResponse<PermissionFeatureRow[]>>('/system/configs/permissions'),
     ]);
 
     const cfg = configRes.data ?? {};
@@ -63,11 +64,13 @@ export const settingsService = {
         kinhDoCongTy: Number(cfg.kinhDoCongTy ?? 0),
       },
       departments,
-      roles: [],
-      permissions: [],
+      roles: structuredClone(MOCK_SETTINGS_BUNDLE.roles),
+      permissions: permissionsRes.data?.length
+        ? permissionsRes.data
+        : structuredClone(MOCK_SETTINGS_BUNDLE.permissions),
       attendancePolicy: {
         workStartTime: String(cfg.gioBatDauCa ?? '08:00'),
-        workEndTime: String(cfg.gioKetThucCa ?? '17:30'),
+        workEndTime: String(cfg.gioKetThucCa ?? '17:00'),
         lateGraceMinutes: Number(cfg.thoiGianChoPhepTrePhut ?? 15),
         earlyLeaveGraceMinutes: 0,
         requireGpsCheckin: true,
@@ -230,12 +233,11 @@ export const settingsService = {
       };
       return mockDelay(settingsStore.permissions, 240);
     }
-    void permissions;
-    throw new ApiClientError(
-      'Chức năng lưu phân quyền chưa được hỗ trợ trên Backend.',
-      501,
-      'NOT_IMPLEMENTED',
+    const res = await apiClient.put<ApiResponse<PermissionFeatureRow[]>, PermissionFeatureRow[]>(
+      '/system/configs/permissions',
+      permissions,
     );
+    return res.data ?? permissions;
   },
 
   async saveAttendancePolicy(

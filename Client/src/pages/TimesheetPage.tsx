@@ -89,12 +89,14 @@ export function TimesheetPage() {
     day: number,
     checkIn: string,
     checkOut: string,
+    recordId?: string,
   ) => {
     const updated = await attendanceService.adjustTimesheetCell(
       employeeId,
       day,
       checkIn,
       checkOut,
+      recordId,
     );
     setData(updated);
     setToastMessage(`Đã cập nhật công ngày ${String(day).padStart(2, '0')}/12/2026.`);
@@ -312,7 +314,14 @@ export function TimesheetPage() {
                         {row.employeeName}
                       </td>
                       {DAYS_IN_MONTH.map((day) => {
-                        const cell = row.days[day];
+                        const cell = row.days[day] ?? {
+                          day,
+                          status: 'empty' as const,
+                          daySymbol: '—',
+                          hoursText: '—',
+                          checkIn: '—',
+                          checkOut: '—',
+                        };
                         const label =
                           viewMode === 'days' ? cell.daySymbol : cell.hoursText;
                         return (

@@ -181,6 +181,9 @@ model TaiKhoan {
   soLanDangNhapSai  Int           @default(0) @map("so_lan_dang_nhap_sai") @db.Integer
   maOTP             String?       @map("ma_otp") @db.VarChar(64)
   thoiGianHetHanOTP DateTime?     @map("thoi_gian_het_han_otp") @db.Timestamptz
+  otpFailedAttempts Int           @default(0) @map("otp_failed_attempts") @db.Integer
+  otpLockedUntil    DateTime?     @map("otp_locked_until") @db.Timestamptz
+  tokenVersion      Int           @default(0) @map("token_version") @db.Integer
   ngayCapNhat       DateTime      @default(now()) @updatedAt @map("ngay_cap_nhat") @db.Timestamptz
 
   nhanVien NhanVien @relation(fields: [maNV], references: [maNV], onUpdate: Cascade, onDelete: Cascade)

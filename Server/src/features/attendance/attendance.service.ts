@@ -19,7 +19,6 @@ import { getSystemConfigs } from '../system-config/systemConfig.service';
 import crypto from 'crypto';
 
 const EARTH_RADIUS_METERS = 6_371_000;
-const MAX_GPS_ACCURACY_METERS = 50;
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000; // Múi giờ Việt Nam UTC+7
 
 const generateMaChamCong = (): string => {
@@ -37,15 +36,30 @@ const getOfficeConfig = async () => {
   const rawLng = process.env.OFFICE_LNG?.trim();
   const lat = Number.isFinite(dbLat) ? dbLat : Number(rawLat);
   const lng = Number.isFinite(dbLng) ? dbLng : Number(rawLng);
-  const radius = Number(process.env.OFFICE_RADIUS_METERS) || 100;
-  const tolerance = Number(process.env.OFFICE_TOLERANCE_METERS) || 20;
+  const radius = Number(sysConfig.officeRadiusMeters) || Number(process.env.OFFICE_RADIUS_METERS) || 100;
+  const tolerance = Number(sysConfig.gpsToleranceMeters) || Number(process.env.OFFICE_TOLERANCE_METERS) || 20;
+  const maxAccuracy = Number(sysConfig.gpsMaxAccuracyMeters) || Number(process.env.GPS_MAX_ACCURACY_METERS) || 50;
 
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
     throw new AppError(500, 'Hệ thống chưa cấu hình tọa độ trụ sở (OFFICE_LAT, OFFICE_LNG).');
   }
 
-  return { lat, lng, allowedRadius: radius + tolerance };
+  return { lat, lng, radius, tolerance, maxAccuracy };
 };
+
+const getAttendancePolicy = async () => {
+  const config = await getSystemConfigs();
+  const start = String(config.gioBatDauCa ?? '08:00');
+  const end = String(config.gioKetThucCa ?? '17:00');
+  const lateMinutes = Number(config.thoiGianChoPhepTrePhut ?? 15);
+  if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || !Number.isFinite(lateMinutes) || lateMinutes < 0) {
+    throw new AppError(500, 'Cấu hình giờ làm việc không hợp lệ.');
+  }
+  return { start, end, lateMinutes };
+};
+
+const isInsideOffice = (distance: number, accuracy: number, office: Awaited<ReturnType<typeof getOfficeConfig>>) =>
+  distance <= office.radius + Math.min(accuracy, office.tolerance);
 
 const getVnDateParts = (date: Date = new Date()) => {
   const vnTime = new Date(date.getTime() + VN_OFFSET_MS);
@@ -80,8 +94,10 @@ const toAttendanceResponse = (record: any): AttendanceRecordResponse => {
     khoangCachCheckOut: rawKhoangCachOut !== null ? Number(rawKhoangCachOut) : null,
     trangThaiCheckIn: rawTrangThaiIn as AttendanceStatus,
     trangThaiCheckOut: (rawTrangThaiOut as AttendanceStatus) ?? null,
+    trangThai: record.trangThai as AttendanceStatus,
     soGioLamViec: Number(record.soGioLamViec ?? 0),
     soCong: Number(record.soCong ?? 0),
+    ot: Number(record.ot ?? 0),
     isDiMuon: Boolean(record.isDiMuon),
     isVeSom: Boolean(record.isVeSom),
   };
@@ -113,16 +129,16 @@ export const checkIn = async (
   userId: string,
   coords: CheckInDto
 ): Promise<AttendanceRecordResponse> => {
-  // 1. Lọc sai số GPS > 50m -> throw 422
-  if (coords.accuracy > MAX_GPS_ACCURACY_METERS) {
+  const office = await getOfficeConfig();
+  // Sai số quá lớn không đủ tin cậy để ghi nhận.
+  if (coords.accuracy > office.maxAccuracy) {
     throw new AppError(
       422,
-      `Sai số GPS quá lớn (${coords.accuracy}m > ${MAX_GPS_ACCURACY_METERS}m). Vui lòng bật định vị chính xác cao và thử lại.`
+      `Sai số GPS quá lớn (${coords.accuracy}m > ${office.maxAccuracy}m). Vui lòng bật định vị chính xác cao và thử lại.`
     );
   }
 
-  // 2. Tính khoảng cách Haversine tới tọa độ trụ sở trong .env
-  const office = await getOfficeConfig();
+  // Tính khoảng cách Haversine tới tọa độ trụ sở.
   const distance = calculateHaversineDistance(
     coords.latitude,
     coords.longitude,
@@ -130,13 +146,7 @@ export const checkIn = async (
     office.lng
   );
 
-  // 3. Kiểm tra bán kính cho phép + tolerance
-  if (distance > office.allowedRadius) {
-    throw new AppError(
-      400,
-      `Bạn đang ở ngoài phạm vi trụ sở (cách ${Math.round(distance)}m, tối đa cho phép ${office.allowedRadius}m).`
-    );
-  }
+  const isValidLocation = isInsideOffice(distance, coords.accuracy, office);
 
   const now = new Date();
   const { dateStr, thang, nam } = getVnDateParts(now);
@@ -166,8 +176,11 @@ export const checkIn = async (
     throw new AppError(409, 'Bạn đã thực hiện check-in ngày hôm nay rồi.');
   }
 
-  // 6. Đánh dấu isDiMuon nếu Server Time > 08:15:00 (giờ VN)
-  const lateThreshold = createVnDateTime(dateStr, '08:15:00');
+  // Đánh dấu đi muộn theo cấu hình hệ thống.
+  const policy = await getAttendancePolicy();
+  const lateThresholdDate = createVnDateTime(dateStr, policy.start);
+  lateThresholdDate.setMinutes(lateThresholdDate.getMinutes() + policy.lateMinutes);
+  const lateThreshold = lateThresholdDate;
   const isDiMuon = now.getTime() > lateThreshold.getTime();
 
   // 7. Lưu bản ghi ChamCong khớp với các cột trên ERD
@@ -179,8 +192,10 @@ export const checkIn = async (
       ngayLamViec: ngayLamViecDate,
       checkinTime: now,
       khoangCachCheckIn: distance,
-      trangThaiCheckIn: 'HOP_LE',
+      trangThaiCheckIn: isValidLocation ? 'HOP_LE' : 'SAI_VI_TRI',
+      trangThai: isValidLocation ? 'HOP_LE' : 'SAI_VI_TRI',
       isDiMuon,
+      ghiChu: isValidLocation ? null : `Sai vị trí: khoảng cách ${Math.round(distance)}m.`,
     },
   });
 
@@ -191,11 +206,11 @@ export const checkOut = async (
   userId: string,
   coords: CheckOutDto
 ): Promise<AttendanceRecordResponse> => {
-  // 1. Lọc sai số GPS > 50m -> throw 422
-  if (coords.accuracy > MAX_GPS_ACCURACY_METERS) {
+  const office = await getOfficeConfig();
+  if (coords.accuracy > office.maxAccuracy) {
     throw new AppError(
       422,
-      `Sai số GPS quá lớn (${coords.accuracy}m > ${MAX_GPS_ACCURACY_METERS}m). Vui lòng thử lại.`
+      `Sai số GPS quá lớn (${coords.accuracy}m > ${office.maxAccuracy}m). Vui lòng thử lại.`
     );
   }
 
@@ -219,8 +234,7 @@ export const checkOut = async (
     throw new AppError(409, 'Bạn đã hoàn tất check-out hôm nay rồi.');
   }
 
-  // 3. Tính khoảng cách Haversine check-out & kiểm tra bán kính trụ sở
-  const office = await getOfficeConfig();
+  // Tính khoảng cách Haversine check-out.
   const distance = calculateHaversineDistance(
     coords.latitude,
     coords.longitude,
@@ -228,16 +242,12 @@ export const checkOut = async (
     office.lng
   );
 
-  if (distance > office.allowedRadius) {
-    throw new AppError(
-      400,
-      `Bạn đang ở ngoài phạm vi trụ sở (cách ${Math.round(distance)}m, tối đa cho phép ${office.allowedRadius}m).`
-    );
-  }
+  const isValidLocation = isInsideOffice(distance, coords.accuracy, office);
 
-  // 4. Thuật toán Xử lý 1: Kẹp khung giờ hành chính [08:00, 17:00]
-  const shiftStart = createVnDateTime(dateStr, '08:00:00');
-  const shiftEnd = createVnDateTime(dateStr, '17:00:00');
+  // Kẹp khung giờ hành chính theo systemConfig.
+  const policy = await getAttendancePolicy();
+  const shiftStart = createVnDateTime(dateStr, policy.start);
+  const shiftEnd = createVnDateTime(dateStr, policy.end);
   const lunchStart = createVnDateTime(dateStr, '12:00:00');
   const lunchEnd = createVnDateTime(dateStr, '13:00:00');
 
@@ -273,7 +283,22 @@ export const checkOut = async (
     soCong = 0.5;
   }
 
-  // 8. Cập nhật bản ghi ChamCong (atomic guard checkOutTime: null)
+  const approvedOtRequests = await prisma.don.findMany({
+    where: {
+      maNV: userId,
+      loai: 'LAM_THEM_GIO_OT',
+      trangThai: 'DA_DUYET',
+      ngayBatDau: { lte: ngayLamViecDate },
+      ngayKetThuc: { gte: ngayLamViecDate },
+    },
+    select: { soGioOT: true },
+  });
+  const otRegistered = approvedOtRequests.reduce((sum, request) => sum + Number(request.soGioOT), 0);
+  const otActual = Math.max(0, (now.getTime() - shiftEnd.getTime()) / 3_600_000);
+  const ot = Math.round(Math.min(otActual, otRegistered) * 100) / 100;
+  const finalStatus = isValidLocation ? 'HOP_LE' : 'SAI_VI_TRI';
+
+  // Cập nhật bản ghi ChamCong (atomic guard checkOutTime: null)
   const updateResult = await prisma.chamCong.updateMany({
     where: {
       maChamCong: record.maChamCong,
@@ -282,10 +307,13 @@ export const checkOut = async (
     data: {
       checkOutTime: now,
       khoangCachCheckOut: distance,
-      trangThaiCheckOut: 'HOP_LE',
+      trangThaiCheckOut: finalStatus,
       soGioLamViec,
-      soCong,
+      soCong: isValidLocation ? soCong : 0,
+      ot: isValidLocation ? ot : 0,
       isVeSom,
+      trangThai: finalStatus,
+      ghiChu: isValidLocation ? record.ghiChu : `Sai vị trí: khoảng cách ${Math.round(distance)}m.`,
     },
   });
 
@@ -411,6 +439,75 @@ export const createAttendancePeriod = async (thang: number, nam: number, soCongC
   });
 };
 
+const isWeekday = (date: Date): boolean => {
+  const day = date.getUTCDay();
+  return day !== 0 && day !== 6;
+};
+
+/** Tạo các bản ghi vắng/nghỉ phép còn thiếu cho ngày đã qua trong một kỳ mở. */
+export const reconcileAttendancePeriod = async (thang: number, nam: number): Promise<number> => {
+  const kiCong = await prisma.kiCong.findUnique({
+    where: { thang_nam: { thang, nam } },
+  });
+  if (!kiCong || kiCong.trangThai !== 'MO') return 0;
+
+  const today = getVnDateParts();
+  const start = new Date(Date.UTC(nam, thang - 1, 1));
+  const configuredEnd = new Date(Date.UTC(nam, thang, 0));
+  const todayDate = new Date(Date.UTC(today.nam, today.thang - 1, Number(today.dateStr.slice(8, 10))));
+  const end = configuredEnd < todayDate ? configuredEnd : todayDate;
+  if (start > end) return 0;
+
+  const employees = await prisma.nhanVien.findMany({
+    where: { trangThai: 'DANG_LAM_VIEC' },
+    select: { maNV: true },
+  });
+  if (employees.length === 0) return 0;
+
+  const approvedLeaves = await prisma.don.findMany({
+    where: {
+      trangThai: 'DA_DUYET',
+      loai: { in: ['NGHI_PHEP_NAM', 'NGHI_OM'] },
+      ngayBatDau: { lte: end },
+      ngayKetThuc: { gte: start },
+    },
+    select: { maNV: true, ngayBatDau: true, ngayKetThuc: true, buoiNghi: true },
+  });
+
+  const rows: Array<{
+    maChamCong: string;
+    maNV: string;
+    maKiCong: string;
+    ngayLamViec: Date;
+    soCong: number;
+    trangThai: 'NGHI_CO_PHEP' | 'VANG_KHONG_PHEP';
+    ghiChu: string;
+  }> = [];
+
+  for (const employee of employees) {
+    for (const cursor = new Date(start); cursor <= end; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+      if (!isWeekday(cursor)) continue;
+      const day = new Date(cursor);
+      const leave = approvedLeaves
+        .filter((item) => item.maNV === employee.maNV && item.ngayBatDau <= day && item.ngayKetThuc >= day)
+        .sort((a, b) => Number(b.buoiNghi === 'CA_NGAY') - Number(a.buoiNghi === 'CA_NGAY'))[0];
+      rows.push({
+        maChamCong: generateMaChamCong(),
+        maNV: employee.maNV,
+        maKiCong: kiCong.maKiCong,
+        ngayLamViec: day,
+        soCong: leave?.buoiNghi === 'CA_NGAY' ? 1 : leave ? 0.5 : 0,
+        trangThai: leave ? 'NGHI_CO_PHEP' : 'VANG_KHONG_PHEP',
+        ghiChu: leave ? 'Đối soát từ đơn nghỉ đã duyệt.' : 'Đối soát: không có dữ liệu chấm công hoặc đơn nghỉ.',
+      });
+    }
+  }
+
+  if (rows.length === 0) return 0;
+  const result = await prisma.chamCong.createMany({ data: rows, skipDuplicates: true });
+  return result.count;
+};
+
 export const getCompanyAttendanceLogs = async (params: {
   thang: number;
   nam: number;
@@ -419,7 +516,7 @@ export const getCompanyAttendanceLogs = async (params: {
   status: string;
   onlyErrors: boolean;
 }) => {
-  const maKiCong = `${String(params.thang).padStart(2, '0')}-${params.nam}`;
+  const maKiCong = `${params.nam}-${String(params.thang).padStart(2, '0')}`;
   const logs = await prisma.chamCong.findMany({
     where: { maKiCong },
     include: {
@@ -535,8 +632,11 @@ export const getCompanyTimesheet = async (params: {
   nam: number;
   department: string;
 }) => {
-  const maKiCong = `${String(params.thang).padStart(2, '0')}-${params.nam}`;
+  const maKiCong = `${params.nam}-${String(params.thang).padStart(2, '0')}`;
   const kiCong = await prisma.kiCong.findUnique({ where: { maKiCong } });
+  if (kiCong?.trangThai === 'MO') {
+    await reconcileAttendancePeriod(params.thang, params.nam);
+  }
   const employees = await prisma.nhanVien.findMany({
     where: { trangThai: 'DANG_LAM_VIEC' },
     include: { phongBan: true },
@@ -560,22 +660,54 @@ export const getCompanyTimesheet = async (params: {
     .filter((emp) => params.department === 'all' || emp.phongBan?.tenPB === params.department)
     .map((emp) => {
       const empLogs = logsByEmp.get(emp.maNV) ?? [];
-      const cells: Record<number, { status: string; workDay: number; otHours: number }> = {};
+      const days: Record<number, {
+        id?: string;
+        day: number;
+        status: 'full' | 'late' | 'error' | 'leave' | 'empty';
+        daySymbol: string;
+        hoursText: string;
+        checkIn: string;
+        checkOut: string;
+      }> = {};
       let totalWorkDays = 0;
       let totalOtHours = 0;
 
+      for (let day = 1; day <= daysInMonth; day += 1) {
+        days[day] = {
+          day,
+          status: 'empty',
+          daySymbol: '—',
+          hoursText: '—',
+          checkIn: '—',
+          checkOut: '—',
+        };
+      }
+
       for (const l of empLogs) {
         const day = l.ngayLamViec.getUTCDate();
-        const isErr = l.trangThai === 'CONG_LOI' || l.trangThai === 'SAI_VI_TRI';
-        if (isErr) unresolvedErrorCount += 1;
+        const isError = ['CONG_LOI', 'SAI_VI_TRI', 'VANG_KHONG_PHEP'].includes(l.trangThai);
+        if (isError) unresolvedErrorCount += 1;
         const workDay = Number(l.soCong ?? 0);
         const otHours = Number(l.ot ?? 0);
         totalWorkDays += workDay;
         totalOtHours += otHours;
-        cells[day] = {
-          status: isErr ? 'error' : l.isDiMuon ? 'late' : 'present',
-          workDay,
-          otHours,
+        const status = isError
+          ? 'error'
+          : l.trangThai === 'NGHI_CO_PHEP'
+            ? 'leave'
+            : l.isDiMuon
+              ? 'late'
+              : 'full';
+        const checkIn = l.checkinTime ? l.checkinTime.toISOString().slice(11, 16) : '—';
+        const checkOut = l.checkOutTime ? l.checkOutTime.toISOString().slice(11, 16) : '—';
+        days[day] = {
+          id: l.maChamCong,
+          day,
+          status,
+          daySymbol: status === 'error' ? 'X' : status === 'leave' ? 'P' : status === 'late' ? 'L' : workDay > 0 ? '1' : '—',
+          hoursText: Number(l.soGioLamViec ?? 0) > 0 ? `${Number(l.soGioLamViec).toFixed(2).replace(/\.00$/, '')}h` : '—',
+          checkIn,
+          checkOut,
         };
       }
 
@@ -584,9 +716,10 @@ export const getCompanyTimesheet = async (params: {
         employeeCode: emp.maNV,
         employeeName: emp.ten,
         department: emp.phongBan?.tenPB ?? '—',
-        cells,
-        totalWorkDays,
-        totalOtHours,
+        days,
+        totalDays: totalWorkDays,
+        totalHoursLabel: `${empLogs.reduce((sum, log) => sum + Number(log.soGioLamViec ?? 0), 0).toFixed(2).replace(/\.00$/, '')}h`,
+        otLabel: `${totalOtHours}h`,
       };
     });
 

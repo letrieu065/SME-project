@@ -115,4 +115,20 @@ describe('Auth Middleware (authenticate)', () => {
     assert.ok(capturedErr instanceof AppError);
     assert.equal(capturedErr.statusCode, 401);
   });
+
+  it('returns 401 when JWT token does not contain the persistent token version', async () => {
+    const prevSecret = process.env.JWT_SECRET;
+    process.env.JWT_SECRET = 'test-secret-key';
+    const token = jwt.sign({ sub: 'NV001', roles: ['EMPLOYEE'] }, 'test-secret-key', {
+      expiresIn: 60,
+    });
+    const req = createMockReq({ headers: { authorization: `Bearer ${token}` } });
+    let capturedErr: any;
+    await authenticate(req as any, {} as any, (err?: any) => {
+      capturedErr = err;
+    });
+    process.env.JWT_SECRET = prevSecret;
+    assert.ok(capturedErr instanceof AppError);
+    assert.equal(capturedErr.statusCode, 401);
+  });
 });

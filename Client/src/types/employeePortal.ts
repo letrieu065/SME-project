@@ -16,6 +16,7 @@ export interface TodayPersonalShift {
   checkInTime: string | null;
   checkOutTime: string | null;
   state: ShiftWorkState;
+  attendanceStatus?: 'HOP_LE' | 'SAI_VI_TRI' | 'CONG_LOI' | 'NGHI_CO_PHEP' | 'VANG_KHONG_PHEP';
 }
 
 export interface GpsCheckPayload {

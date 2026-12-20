@@ -10,6 +10,7 @@ import type {
   ReviewRequestPayload,
 } from '../types/request';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
+import { mapRequestTypeToServer } from './requestMapping';
 
 export interface ServerRequestResponse {
   maDon: string;
@@ -29,6 +30,7 @@ export interface ServerRequestResponse {
   soGioOT?: number;
   lyDo: string;
   anhMinhChung?: string | null;
+  maChamCong?: string | null;
   trangThai: 'CHO_DUYET' | 'DA_DUYET' | 'TU_CHOI';
   nguoiDuyetMaNV?: string | null;
   lyDoTuChoi?: string | null;
@@ -46,8 +48,6 @@ function mapTypeLabel(type: RequestType): string {
       return 'Làm thêm giờ';
     case 'attendance_explanation':
       return 'Giải trình công';
-    case 'other':
-      return 'Khác';
   }
 }
 
@@ -149,6 +149,7 @@ export function mapServerRequestToRecord(
             ? 'Cả ngày'
             : undefined,
     attachmentName: req.anhMinhChung ?? undefined,
+    maChamCong: req.maChamCong ?? null,
     approverName: req.nguoiDuyetMaNV ?? 'Quản lý',
     reviewNote: req.lyDoTuChoi ?? undefined,
     timeline: [
@@ -175,17 +176,7 @@ export function mapServerRequestToRecord(
 
 export function buildCreateRequestFormData(payload: CreateRequestPayload): FormData {
   const formData = new FormData();
-  let serverLoai: ServerRequestResponse['loai'] = 'NGHI_PHEP_NAM';
-  if (payload.type === 'overtime') {
-    serverLoai = 'LAM_THEM_GIO_OT';
-  } else if (payload.type === 'attendance_explanation') {
-    serverLoai = 'GIAI_TRINH_QUEN_CHAM_CONG';
-  } else if (payload.leaveType?.toLowerCase().includes('ốm')) {
-    serverLoai = 'NGHI_OM';
-  } else if (payload.leaveType?.toLowerCase().includes('muộn') || payload.leaveType?.toLowerCase().includes('sớm')) {
-    serverLoai = 'XIN_DI_MUON_VE_SOM';
-  }
-
+  const serverLoai = mapRequestTypeToServer(payload.type, payload.leaveType);
   const startIso = toIsoDateStr(payload.startDate);
   const endIso = payload.endDate ? toIsoDateStr(payload.endDate) : startIso;
 
@@ -205,7 +196,10 @@ export function buildCreateRequestFormData(payload: CreateRequestPayload): FormD
     }
   }
   if (payload.attachmentFile) {
-    formData.append('anhMinhChung', payload.attachmentFile);
+    formData.append('fileMinhChung', payload.attachmentFile);
+  }
+  if (payload.maChamCong) {
+    formData.append('maChamCong', payload.maChamCong.trim());
   }
   return formData;
 }
@@ -307,18 +301,8 @@ export const requestService = {
         statusLabel: 'Chờ duyệt',
         summaryReason: payload.reason.trim(),
         timeDetail,
-        extraDetailLabel:
-          payload.type === 'leave'
-            ? 'Loại phép'
-            : payload.type === 'other'
-              ? 'Tiêu đề'
-              : undefined,
-        extraDetailValue:
-          payload.type === 'leave'
-            ? payload.leaveType
-            : payload.type === 'other'
-              ? payload.customTitle?.trim()
-              : undefined,
+        extraDetailLabel: payload.type === 'leave' ? 'Loại phép' : undefined,
+        extraDetailValue: payload.type === 'leave' ? payload.leaveType : undefined,
         attachmentName: payload.attachmentName,
         approverName: 'Quản lý',
         timeline: [

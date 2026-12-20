@@ -12,7 +12,6 @@ export const REQUEST_TYPE_TABS: Array<{
   { value: 'leave', label: 'Nghỉ phép' },
   { value: 'overtime', label: 'Làm thêm giờ' },
   { value: 'attendance_explanation', label: 'Giải trình công' },
-  { value: 'other', label: 'Khác' },
 ];
 
 export const REQUEST_STATUS_OPTIONS: Array<{
@@ -105,6 +104,7 @@ export const MOCK_REQUESTS: RequestRecord[] = [
     statusLabel: 'Đã duyệt',
     summaryReason: 'Quên check-out',
     timeDetail: '02/12/2026 · Giờ ra thực tế 17:30',
+    maChamCong: 'CC-20261202-EMP004',
     approverName: 'Quản lý',
     timeline: [
       {
@@ -188,15 +188,13 @@ export const MOCK_REQUESTS: RequestRecord[] = [
     employeeId: 'EMP-002',
     employeeName: 'User 2',
     isMine: false,
-    type: 'other',
-    typeLabel: 'Khác',
+    type: 'leave',
+    typeLabel: 'Nghỉ phép năm',
     submittedDate: '04/12/2026',
     status: 'pending',
     statusLabel: 'Chờ duyệt',
     summaryReason: 'Đề nghị cấp giấy xác nhận công tác',
     timeDetail: '04/12/2026',
-    extraDetailLabel: 'Tiêu đề',
-    extraDetailValue: 'Đề nghị cấp giấy xác nhận công tác',
     approverName: 'Quản lý',
     timeline: [
       {

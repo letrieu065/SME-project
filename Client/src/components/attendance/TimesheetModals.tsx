@@ -14,6 +14,7 @@ interface TimesheetCellModalProps {
     day: number,
     checkIn: string,
     checkOut: string,
+    recordId?: string,
   ) => Promise<void>;
 }
 
@@ -50,7 +51,7 @@ export function TimesheetCellModal({
     setIsSubmitting(true);
     setErrorMessage('');
     try {
-      await onAdjust(row.employeeId, cell.day, checkIn.trim(), checkOut.trim());
+      await onAdjust(row.employeeId, cell.day, checkIn.trim(), checkOut.trim(), cell.id);
       onClose();
     } catch (error) {
       setErrorMessage(

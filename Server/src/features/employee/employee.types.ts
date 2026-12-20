@@ -51,6 +51,7 @@ export interface EmployeeResponse {
   tenPB?: string;
   trangThai: EmployeeStatus;
   roles: Role[];
+  emailDeliveryStatus?: 'SENT' | 'PENDING_RETRY';
 }
 
 export interface PaginatedEmployeesResponse {

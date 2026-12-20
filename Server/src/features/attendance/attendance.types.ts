@@ -27,8 +27,10 @@ export interface AttendanceRecordResponse {
   khoangCachCheckOut?: number | null;
   trangThaiCheckIn: AttendanceStatus;
   trangThaiCheckOut?: AttendanceStatus | null;
+  trangThai?: AttendanceStatus;
   soGioLamViec?: number;
   soCong?: number;
+  ot?: number;
   isDiMuon: boolean;
   isVeSom?: boolean;
 }

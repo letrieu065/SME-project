@@ -30,6 +30,7 @@ interface ServerEmployeeResponse {
   chucVu?: string;
   trangThai: 'DANG_LAM_VIEC' | 'DA_NGHI_VIEC';
   roles: Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'DIRECTOR' | 'ADMIN'>;
+  emailDeliveryStatus?: 'SENT' | 'PENDING_RETRY';
 }
 
 let mockEmployeeStore: EmployeeRecord[] = structuredClone(MOCK_EMPLOYEES);
@@ -95,13 +96,13 @@ function mapUiRoleToServerRoles(
 ): Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'DIRECTOR' | 'ADMIN'> {
   switch (role) {
     case 'Admin':
-      return ['EMPLOYEE', 'ADMIN'];
+      return ['ADMIN'];
     case 'Giám đốc':
-      return ['EMPLOYEE', 'DIRECTOR'];
+      return ['DIRECTOR'];
     case 'Nhân sự':
-      return ['EMPLOYEE', 'HR'];
+      return ['HR'];
     case 'Quản lý':
-      return ['EMPLOYEE', 'MANAGER'];
+      return ['MANAGER'];
     default:
       return ['EMPLOYEE'];
   }
@@ -143,6 +144,7 @@ export function mapServerEmployeeToRecord(emp: ServerEmployeeResponse): Employee
     dependentsCount: Number(emp.soNguoiPhuThuoc ?? 0),
     remainingLeaveDays: Number(emp.soPhepNamConLai ?? 12),
     contracts: [],
+    emailDeliveryStatus: emp.emailDeliveryStatus,
   };
 }
 

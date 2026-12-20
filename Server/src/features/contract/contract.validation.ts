@@ -45,7 +45,7 @@ const createContractSchema: z.ZodType<CreateContractDto> = z
     ngayKetThuc: dateStringRule('Ngày kết thúc').optional(),
     luongCoBan: z
       .number({ message: 'Lương cơ bản phải là số' })
-      .min(0, 'Lương cơ bản phải lớn hơn hoặc bằng 0'),
+      .positive('Lương cơ bản phải lớn hơn 0'),
     phuCap: z
       .number({ message: 'Phụ cấp phải là số' })
       .min(0, 'Phụ cấp phải lớn hơn hoặc bằng 0')
@@ -67,7 +67,7 @@ const updateContractSchema: z.ZodType<UpdateContractDto> = z.object({
   ngayKetThuc: dateStringRule('Ngày kết thúc').optional(),
   luongCoBan: z
     .number({ message: 'Lương cơ bản phải là số' })
-    .min(0, 'Lương cơ bản phải lớn hơn hoặc bằng 0')
+    .positive('Lương cơ bản phải lớn hơn 0')
     .optional(),
   phuCap: z
     .number({ message: 'Phụ cấp phải là số' })

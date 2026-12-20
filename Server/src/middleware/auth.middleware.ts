@@ -9,7 +9,6 @@ import jwt from 'jsonwebtoken';
 import { AuthenticatedRequest, JwtUserPayload } from '../types';
 import { AppError } from '../utils/app-error.util';
 import { prisma } from '../config/prisma';
-import { isUserTokenRevoked } from '../features/auth/auth.service';
 
 /**
  * Middleware xác thực Access Token từ Header Authorization.
@@ -36,20 +35,22 @@ export const authenticate = async (
 
     const decoded = jwt.verify(accessToken, jwtSecret);
 
-    if (typeof decoded === 'string' || !decoded.sub || !Array.isArray(decoded.roles)) {
+    if (
+      typeof decoded === 'string' ||
+      typeof decoded.sub !== 'string' ||
+      !Array.isArray(decoded.roles) ||
+      typeof decoded.tokenVersion !== 'number'
+    ) {
       throw new AppError(401, 'Nội dung token không hợp lệ.');
-    }
-
-    if (isUserTokenRevoked(decoded.sub, decoded.iat)) {
-      throw new AppError(401, 'Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.');
     }
 
     const nhanVien = await prisma.nhanVien.findUnique({
       where: { maNV: decoded.sub },
       select: {
         trangThai: true,
+        vaiTro: true,
         taiKhoan: {
-          select: { trangThai: true },
+          select: { trangThai: true, tokenVersion: true },
         },
       },
     });
@@ -62,6 +63,10 @@ export const authenticate = async (
       throw new AppError(403, 'Tài khoản đã bị khóa.');
     }
 
+    if (nhanVien.taiKhoan.tokenVersion !== decoded.tokenVersion) {
+      throw new AppError(401, 'Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.');
+    }
+
     if (nhanVien.trangThai === 'DA_NGHI_VIEC') {
       throw new AppError(403, 'Tài khoản không còn hiệu lực do nhân viên đã nghỉ việc.');
     }
@@ -70,7 +75,8 @@ export const authenticate = async (
       sub: decoded.sub,
       email: decoded.email,
       maPB: decoded.maPB,
-      roles: decoded.roles,
+      roles: [nhanVien.vaiTro],
+      tokenVersion: nhanVien.taiKhoan.tokenVersion,
     } as JwtUserPayload;
 
     next();

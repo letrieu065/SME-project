@@ -58,6 +58,7 @@ export type TimesheetCellStatus = 'full' | 'late' | 'error' | 'leave' | 'empty';
 
 export interface TimesheetDayCell {
   day: number;
+  id?: string;
   status: TimesheetCellStatus;
   daySymbol: string;
   hoursText: string;

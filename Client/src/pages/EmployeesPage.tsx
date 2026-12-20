@@ -77,7 +77,11 @@ export function EmployeesPage() {
 
   const handleCreateEmployee = async (payload: CreateEmployeePayload) => {
     const created = await employeeService.createEmployee(payload);
-    setToastMessage(`Đã tạo nhân viên ${created.fullName} (${created.code}).`);
+    setToastMessage(
+      created.emailDeliveryStatus === 'PENDING_RETRY'
+        ? `Tài khoản ${created.fullName} (${created.code}) đã tạo nhưng email chưa gửi được. Vui lòng gửi lại mật khẩu.`
+        : `Đã tạo tài khoản cho ${created.fullName} (${created.code}) và gửi mật khẩu tạm thời qua email.`,
+    );
     await loadEmployees(filters);
   };
 

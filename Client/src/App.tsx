@@ -159,7 +159,11 @@ export function App() {
         />
         <Route
           path="/employees/accounts"
-          element={renderProtected(<AccountsPage />, true)}
+          element={
+            session?.user.portalRole === 'DIRECTOR'
+              ? <Navigate to="/dashboard" replace />
+              : renderProtected(<AccountsPage />, true)
+          }
         />
         <Route
           path="/employees/:employeeId"
@@ -194,9 +198,11 @@ export function App() {
         />
         <Route
           path="/settings"
-          element={renderProtected(
-            session ? <SettingsPage currentUser={session.user} /> : null,
-          )}
+          element={
+            session?.user.portalRole === 'DIRECTOR'
+              ? <Navigate to="/dashboard" replace />
+              : renderProtected(session ? <SettingsPage currentUser={session.user} /> : null)
+          }
         />
 
         {/* Manager Portal Routes (MANAGER / HR / DIRECTOR) */}

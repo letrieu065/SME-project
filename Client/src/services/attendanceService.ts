@@ -301,6 +301,7 @@ export const attendanceService = {
     day: number,
     checkIn: string,
     checkOut: string,
+    recordId?: string,
   ): Promise<TimesheetData> {
     if (isMockMode) {
       if (timesheetStore.isLocked) {
@@ -353,15 +354,14 @@ export const attendanceService = {
       return mockDelay(timesheetStore, 260);
     }
 
-    void employeeId;
-    void day;
-    void checkIn;
-    void checkOut;
-    throw new ApiClientError(
-      'Vui lòng chỉnh sửa giờ công trực tiếp tại màn hình Nhật ký chấm công.',
-      501,
-      'NOT_IMPLEMENTED',
+    if (!recordId) {
+      throw new ApiClientError('Không tìm thấy mã bản ghi chấm công để chỉnh sửa.', 400, 'MISSING_ATTENDANCE_ID');
+    }
+    await apiClient.patch<ApiResponse<AttendanceLogRecord>, { checkIn: string; checkOut: string; note: string }>(
+      `/attendance/logs/${encodeURIComponent(recordId)}`,
+      { checkIn, checkOut, note: `HR điều chỉnh ngày ${day} của nhân viên ${employeeId}.` },
     );
+    return this.getTimesheet('all');
   },
 
   async lockTimesheet(options?: { force?: boolean }): Promise<TimesheetData> {

@@ -166,6 +166,11 @@ export function EmployeeAttendancePage({ view }: EmployeeAttendancePageProps) {
                 </div>
 
                 <div className="pt-1">
+                  {overview.todayShift.attendanceStatus === 'SAI_VI_TRI' ? (
+                    <p className="mb-3 rounded-[8px] bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700">
+                      Bản ghi có sai vị trí GPS và đang chờ HR rà soát.
+                    </p>
+                  ) : null}
                   {overview.todayShift.state === 'not_checked_in' ? (
                     <button
                       type="button"

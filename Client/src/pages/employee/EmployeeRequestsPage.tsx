@@ -38,7 +38,7 @@ export function EmployeeRequestsPage({ mode }: EmployeeRequestsPageProps) {
   const [endDate, setEndDate] = useState<string>('');
   const [startTime, setStartTime] = useState<string>('');
   const [endTime, setEndTime] = useState<string>('');
-  const [customTitle, setCustomTitle] = useState<string>('');
+  const [maChamCong, setMaChamCong] = useState<string>('');
   const [reason, setReason] = useState<string>('');
   const [attachmentName, setAttachmentName] = useState<string>('');
   const [attachmentFile, setAttachmentFile] = useState<File | undefined>(undefined);
@@ -73,7 +73,7 @@ export function EmployeeRequestsPage({ mode }: EmployeeRequestsPageProps) {
       setEndDate('');
       setStartTime('');
       setEndTime('');
-      setCustomTitle('');
+      setMaChamCong('');
       setReason('');
       setAttachmentName('');
       setAttachmentFile(undefined);
@@ -106,8 +106,8 @@ export function EmployeeRequestsPage({ mode }: EmployeeRequestsPageProps) {
       setFormError('Vui lòng nhập giờ thực tế cần giải trình.');
       return;
     }
-    if (reqType === 'other' && !customTitle.trim()) {
-      setFormError('Vui lòng nhập tiêu đề yêu cầu.');
+    if (reqType === 'attendance_explanation' && !maChamCong.trim()) {
+      setFormError('Vui lòng nhập mã chấm công lỗi cần giải trình.');
       return;
     }
     if (!reason.trim()) {
@@ -127,7 +127,7 @@ export function EmployeeRequestsPage({ mode }: EmployeeRequestsPageProps) {
             ? startTime.trim()
             : undefined,
         endTime: reqType === 'overtime' ? endTime.trim() : undefined,
-        customTitle: reqType === 'other' ? customTitle.trim() : undefined,
+        maChamCong: reqType === 'attendance_explanation' ? maChamCong.trim() : undefined,
         reason: reason.trim(),
         attachmentName: attachmentName || undefined,
         attachmentFile,
@@ -198,7 +198,6 @@ export function EmployeeRequestsPage({ mode }: EmployeeRequestsPageProps) {
                   <option value="leave">Nghỉ phép</option>
                   <option value="overtime">Làm thêm giờ</option>
                   <option value="attendance_explanation">Giải trình công</option>
-                  <option value="other">Yêu cầu khác</option>
                 </select>
                 <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#526478]" />
               </div>
@@ -318,37 +317,21 @@ export function EmployeeRequestsPage({ mode }: EmployeeRequestsPageProps) {
                     className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px]"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-[13px] font-semibold">
+                    Mã chấm công lỗi *
+                  </label>
+                  <input
+                    type="text"
+                    value={maChamCong}
+                    onChange={(e) => setMaChamCong(e.target.value)}
+                    placeholder="Nhập mã chấm công trong bảng công"
+                    className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px]"
+                  />
+                </div>
               </div>
             ) : null}
 
-            {reqType === 'other' ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-[13px] font-semibold">
-                    Tiêu đề yêu cầu *
-                  </label>
-                  <input
-                    type="text"
-                    value={customTitle}
-                    onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="Nhập tiêu đề..."
-                    className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px]"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-[13px] font-semibold">
-                    Ngày gửi / áp dụng *
-                  </label>
-                  <input
-                    type="text"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    placeholder="dd/mm/yyyy"
-                    className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px]"
-                  />
-                </div>
-              </div>
-            ) : null}
 
             <div>
               <label className="mb-1.5 block text-[13px] font-semibold">

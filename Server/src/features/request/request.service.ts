@@ -65,6 +65,7 @@ const toRequestResponse = (record: any): RequestResponse => ({
   lyDoTuChoi: record.lyDoTuChoi ?? null,
   ngayGui: record.ngayGui instanceof Date ? record.ngayGui.toISOString() : String(record.ngayGui),
   ngayDuyet: record.ngayDuyet ? (record.ngayDuyet instanceof Date ? record.ngayDuyet.toISOString() : String(record.ngayDuyet)) : null,
+  maChamCong: record.maChamCong ?? null,
 });
 
 export const createRequest = async (
@@ -119,6 +120,32 @@ export const createRequest = async (
     }
   }
 
+  if (requestData.loai === 'GIAI_TRINH_QUEN_CHAM_CONG') {
+    if (!requestData.maChamCong) {
+      throw new AppError(400, 'Đơn giải trình phải chọn đúng mã chấm công cần sửa');
+    }
+    const chamCong = await prisma.chamCong.findUnique({
+      where: { maChamCong: requestData.maChamCong },
+      select: {
+        maNV: true,
+        ngayLamViec: true,
+        kiCong: { select: { trangThai: true } },
+      },
+    });
+    if (!chamCong) {
+      throw new AppError(404, 'Không tìm thấy bản ghi chấm công cần giải trình');
+    }
+    if (chamCong.maNV !== userId) {
+      throw new AppError(403, 'Bạn không có quyền giải trình bản ghi chấm công của nhân viên khác');
+    }
+    if (chamCong.kiCong.trangThai === 'DA_KHOA') {
+      throw new AppError(409, 'Kỳ công của bản ghi chấm công đã bị khóa');
+    }
+    if (chamCong.ngayLamViec < startDate || chamCong.ngayLamViec > endDate) {
+      throw new AppError(400, 'Mã chấm công không nằm trong khoảng ngày của đơn');
+    }
+  }
+
   const anhMinhChung = file ? await saveProofFile(file) : null;
 
   const created = await prisma.don.create({
@@ -133,6 +160,7 @@ export const createRequest = async (
       soGioOT: requestData.soGioOT ?? 0,
       lyDo: requestData.lyDo,
       anhMinhChung,
+      maChamCong: requestData.maChamCong ?? null,
       trangThai: 'CHO_DUYET',
     },
     include: {
@@ -252,6 +280,64 @@ export const reviewRequest = async (
       throw new AppError(403, 'Bạn không có quyền phê duyệt đơn từ này');
     }
 
+    let targetMaChamCong: string | undefined = don.maChamCong ?? undefined;
+    if (don.loai === 'GIAI_TRINH_QUEN_CHAM_CONG') {
+      if (!targetMaChamCong) {
+        const sameStartAndEndDate =
+          don.ngayBatDau.toISOString().slice(0, 10) === don.ngayKetThuc.toISOString().slice(0, 10);
+        if (!sameStartAndEndDate) {
+          throw new AppError(400, 'Đơn giải trình cũ thiếu mã chấm công; cần chọn đúng bản ghi trước khi duyệt');
+        }
+
+        // Tương thích dữ liệu cũ: chỉ tự liên kết khi đúng một bản ghi công
+        // thuộc nhân viên trong đúng ngày đơn, tuyệt đối không quét cả khoảng ngày.
+        const startOfDay = new Date(Date.UTC(
+          don.ngayBatDau.getUTCFullYear(),
+          don.ngayBatDau.getUTCMonth(),
+          don.ngayBatDau.getUTCDate(),
+        ));
+        const nextDay = new Date(startOfDay);
+        nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+        const candidates = await tx.chamCong.findMany({
+          where: {
+            maNV: don.maNV,
+            ngayLamViec: { gte: startOfDay, lt: nextDay },
+          },
+          select: { maChamCong: true },
+          take: 2,
+        });
+        if (candidates.length !== 1) {
+          throw new AppError(400, 'Đơn giải trình thiếu mã chấm công và không xác định được duy nhất bản ghi trong ngày');
+        }
+        targetMaChamCong = candidates[0].maChamCong;
+        await tx.don.update({
+          where: { maDon: requestId },
+          data: { maChamCong: targetMaChamCong },
+        });
+      }
+
+      const targetChamCong = await tx.chamCong.findUnique({
+        where: { maChamCong: targetMaChamCong },
+        select: {
+          maNV: true,
+          ngayLamViec: true,
+          kiCong: { select: { trangThai: true } },
+        },
+      });
+      if (!targetChamCong) {
+        throw new AppError(404, 'Không tìm thấy bản ghi chấm công cần giải trình');
+      }
+      if (targetChamCong.maNV !== don.maNV) {
+        throw new AppError(403, 'Bản ghi chấm công không thuộc nhân viên tạo đơn');
+      }
+      if (targetChamCong.kiCong.trangThai === 'DA_KHOA') {
+        throw new AppError(409, 'Kỳ công của bản ghi chấm công đã bị khóa');
+      }
+      if (targetChamCong.ngayLamViec < don.ngayBatDau || targetChamCong.ngayLamViec > don.ngayKetThuc) {
+        throw new AppError(400, 'Bản ghi chấm công không nằm trong khoảng ngày của đơn');
+      }
+    }
+
     if (reviewData.action === 'REJECT') {
       const rejectResult = await tx.don.updateMany({
         where: { maDon: requestId, trangThai: 'CHO_DUYET' },
@@ -328,31 +414,16 @@ export const reviewRequest = async (
     }
 
     if (don.loai === 'GIAI_TRINH_QUEN_CHAM_CONG') {
-      if (don.maChamCong) {
-        await tx.chamCong.update({
-          where: { maChamCong: don.maChamCong },
-          data: {
-            trangThai: 'HOP_LE',
-            soCong: 1.0,
-          },
-        });
-      } else {
-        await tx.chamCong.updateMany({
-          where: {
-            maNV: don.maNV,
-            ngayLamViec: {
-              gte: don.ngayBatDau,
-              lte: don.ngayKetThuc,
-            },
-            trangThai: {
-              in: ['CONG_LOI', 'SAI_VI_TRI', 'VANG_KHONG_PHEP'],
-            },
-          },
-          data: {
-            trangThai: 'HOP_LE',
-            soCong: 1.0,
-          },
-        });
+      const attendanceUpdate = await tx.chamCong.updateMany({
+        where: {
+          maChamCong: targetMaChamCong,
+          maNV: don.maNV,
+          trangThai: { in: ['CONG_LOI', 'SAI_VI_TRI', 'VANG_KHONG_PHEP'] },
+        },
+        data: { trangThai: 'HOP_LE', soCong: 1.0 },
+      });
+      if (attendanceUpdate.count === 0) {
+        throw new AppError(409, 'Bản ghi chấm công đã hợp lệ hoặc đã được xử lý trước đó');
       }
     }
 

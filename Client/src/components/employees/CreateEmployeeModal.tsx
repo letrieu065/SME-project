@@ -24,8 +24,6 @@ export function CreateEmployeeModal({
   const [email, setEmail] = useState<string>('');
   const [phone, setPhone] = useState<string>('');
   const [role, setRole] = useState<EmployeeRole | ''>('');
-  const [password, setPassword] = useState<string>('');
-  const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [department, setDepartment] = useState<string>('');
   const [jobTitle, setJobTitle] = useState<string>('Nhân viên');
   const [joinDate, setJoinDate] = useState<string>('');
@@ -45,8 +43,6 @@ export function CreateEmployeeModal({
       setEmail('');
       setPhone('');
       setRole('');
-      setPassword('');
-      setConfirmPassword('');
       setDepartment('');
       setJobTitle('Nhân viên');
       setJoinDate('');
@@ -96,15 +92,6 @@ export function CreateEmployeeModal({
       setErrorMessage('Vui lòng chọn vai trò.');
       return;
     }
-    if (password.length < 6) {
-      setErrorMessage('Mật khẩu khởi tạo phải có tối thiểu 6 ký tự.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setErrorMessage('Xác nhận mật khẩu không khớp.');
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       await onSubmit({
@@ -113,7 +100,6 @@ export function CreateEmployeeModal({
         email: email.trim(),
         phone: phone.trim(),
         role,
-        password,
         department: department || 'Nhân sự',
         jobTitle: jobTitle || 'Nhân viên',
         joinDate: joinDate.trim() || new Date().toLocaleDateString('vi-VN'),
@@ -266,42 +252,8 @@ export function CreateEmployeeModal({
           </div>
         </div>
 
-        <div>
-          <label
-            htmlFor="emp-password"
-            className="mb-1.5 block text-[13px] font-semibold text-[#243447]"
-          >
-            Mật khẩu khởi tạo <span className="text-[#dc5252]">*</span>
-          </label>
-          <input
-            id="emp-password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Nhập mật khẩu"
-            className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] placeholder:text-[#8590a4] focus:border-[#49a5c1] focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="emp-confirm-password"
-            className="mb-1.5 block text-[13px] font-semibold text-[#243447]"
-          >
-            Xác nhận mật khẩu <span className="text-[#dc5252]">*</span>
-          </label>
-          <input
-            id="emp-confirm-password"
-            type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Nhập lại mật khẩu"
-            className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] placeholder:text-[#8590a4] focus:border-[#49a5c1] focus:outline-none"
-          />
-        </div>
-
         <div className="rounded-[8px] bg-[#e6f3f7] px-3.5 py-2.5 text-[13px] text-[#247b95]">
-          Đăng nhập bằng số điện thoại và mật khẩu.
+          Hệ thống sẽ tự tạo mật khẩu ngẫu nhiên và gửi vào email nhân viên sau khi tạo tài khoản.
         </div>
 
         {/* Supplementary Profile Section */}

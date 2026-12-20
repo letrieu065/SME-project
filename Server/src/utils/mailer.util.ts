@@ -75,3 +75,44 @@ export const sendOtpEmail = async (
     );
   }
 };
+
+export const sendWelcomeAccountEmail = async (
+  toEmail: string,
+  fullName: string,
+  employeeCode: string,
+  temporaryPassword: string,
+): Promise<void> => {
+  if (!SMTP_USER || !SMTP_PASS) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn(`[MAILER][DEV MODE] Chưa cấu hình SMTP; email chào mừng cho ${employeeCode} chưa được gửi.`);
+      return;
+    }
+    throw new AppError(500, 'Dịch vụ gửi email chưa được cấu hình. Tài khoản chưa thể hoàn tất.');
+  }
+
+  const htmlContent = `
+    <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 8px; color: #1f2937;">
+      <h2 style="margin-top: 0; color: #111827;">Tài khoản PTIT HRM đã được tạo</h2>
+      <p>Xin chào <strong>${fullName}</strong>,</p>
+      <p>Tài khoản đăng nhập hệ thống HRM của bạn đã được tạo.</p>
+      <p><strong>Email:</strong> ${toEmail}</p>
+      <p><strong>Mật khẩu tạm thời:</strong></p>
+      <div style="margin: 16px 0; padding: 14px; background-color: #f3f4f6; border-radius: 6px; text-align: center; font-size: 22px; font-weight: bold; letter-spacing: 2px;">${temporaryPassword}</div>
+      <p>Vui lòng đăng nhập và đổi mật khẩu ngay sau lần đăng nhập đầu tiên.</p>
+      <p style="color: #6b7280; font-size: 13px; margin-top: 24px; border-top: 1px solid #e5e7eb; padding-top: 16px;">Nếu bạn không yêu cầu tài khoản này, hãy liên hệ bộ phận HR/IT.</p>
+    </div>
+  `;
+
+  try {
+    await transporter.sendMail({
+      from: MAIL_FROM,
+      to: toEmail,
+      subject: '[HRM] Thông tin tài khoản đăng nhập',
+      text: `Tài khoản PTIT HRM của bạn đã được tạo. Email: ${toEmail}. Mật khẩu tạm thời: ${temporaryPassword}. Vui lòng đổi mật khẩu sau khi đăng nhập.`,
+      html: htmlContent,
+    });
+  } catch (error) {
+    console.error('[MAILER ERROR]:', error);
+    throw new AppError(500, 'Không thể gửi thông tin tài khoản qua email. Vui lòng thử lại sau.');
+  }
+};

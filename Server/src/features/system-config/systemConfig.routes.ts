@@ -16,5 +16,7 @@ router.use(authorize(['HR', 'ADMIN']));
 
 router.get('/', systemConfigController.getSystemConfigs);
 router.put('/', systemConfigController.updateSystemConfigs);
+router.get('/permissions', systemConfigController.getPermissions);
+router.put('/permissions', systemConfigController.updatePermissions);
 
 export default router;

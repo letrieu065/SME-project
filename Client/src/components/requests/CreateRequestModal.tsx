@@ -21,7 +21,7 @@ export function CreateRequestModal({
   const [endDate, setEndDate] = useState<string>('');
   const [startTime, setStartTime] = useState<string>('');
   const [endTime, setEndTime] = useState<string>('');
-  const [customTitle, setCustomTitle] = useState<string>('');
+  const [maChamCong, setMaChamCong] = useState<string>('');
   const [reason, setReason] = useState<string>('');
   const [attachmentName, setAttachmentName] = useState<string>('');
   const [attachmentFile, setAttachmentFile] = useState<File | undefined>(undefined);
@@ -38,7 +38,7 @@ export function CreateRequestModal({
       setEndDate('');
       setStartTime('');
       setEndTime('');
-      setCustomTitle('');
+      setMaChamCong('');
       setReason('');
       setAttachmentName('');
       setAttachmentFile(undefined);
@@ -75,8 +75,8 @@ export function CreateRequestModal({
       setErrorMessage('Vui lòng nhập giờ thực tế cần giải trình.');
       return;
     }
-    if (type === 'other' && !customTitle.trim()) {
-      setErrorMessage('Vui lòng nhập tiêu đề yêu cầu.');
+    if (type === 'attendance_explanation' && !maChamCong.trim()) {
+      setErrorMessage('Vui lòng nhập mã chấm công lỗi cần giải trình.');
       return;
     }
     if (!reason.trim()) {
@@ -96,7 +96,7 @@ export function CreateRequestModal({
             ? startTime.trim()
             : undefined,
         endTime: type === 'overtime' ? endTime.trim() : undefined,
-        customTitle: type === 'other' ? customTitle.trim() : undefined,
+        maChamCong: type === 'attendance_explanation' ? maChamCong.trim() : undefined,
         reason: reason.trim(),
         attachmentName: attachmentName || undefined,
         attachmentFile,
@@ -166,7 +166,6 @@ export function CreateRequestModal({
               <option value="leave">Nghỉ phép</option>
               <option value="overtime">Làm thêm giờ</option>
               <option value="attendance_explanation">Giải trình công</option>
-              <option value="other">Khác</option>
             </select>
             <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#526478]" />
           </div>
@@ -328,44 +327,23 @@ export function CreateRequestModal({
                 className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] placeholder:text-[#8590a4] focus:border-[#49a5c1] focus:outline-none"
               />
             </div>
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="req-exp-attendance-id"
+                className="mb-1.5 block text-[13px] font-semibold text-[#243447]"
+              >
+                Mã chấm công lỗi <span className="text-[#dc5252]">*</span>
+              </label>
+              <input
+                id="req-exp-attendance-id"
+                type="text"
+                value={maChamCong}
+                onChange={(e) => setMaChamCong(e.target.value)}
+                placeholder="Nhập mã chấm công trong bảng công"
+                className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] placeholder:text-[#8590a4] focus:border-[#49a5c1] focus:outline-none"
+              />
+            </div>
           </div>
-        ) : null}
-
-        {type === 'other' ? (
-          <>
-            <div>
-              <label
-                htmlFor="req-other-title"
-                className="mb-1.5 block text-[13px] font-semibold text-[#243447]"
-              >
-                Tiêu đề yêu cầu <span className="text-[#dc5252]">*</span>
-              </label>
-              <input
-                id="req-other-title"
-                type="text"
-                value={customTitle}
-                onChange={(e) => setCustomTitle(e.target.value)}
-                placeholder="VD: Đề nghị cấp giấy xác nhận công tác"
-                className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] placeholder:text-[#8590a4] focus:border-[#49a5c1] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="req-other-date"
-                className="mb-1.5 block text-[13px] font-semibold text-[#243447]"
-              >
-                Ngày áp dụng <span className="text-[#dc5252]">*</span>
-              </label>
-              <input
-                id="req-other-date"
-                type="text"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                placeholder="dd/mm/yyyy"
-                className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] placeholder:text-[#8590a4] focus:border-[#49a5c1] focus:outline-none"
-              />
-            </div>
-          </>
         ) : null}
 
         {/* Reason */}

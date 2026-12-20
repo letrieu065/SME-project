@@ -28,10 +28,14 @@ export type AggregateTaiKhoan = {
 
 export type TaiKhoanAvgAggregateOutputType = {
   soLanDangNhapSai: number | null
+  otpFailedAttempts: number | null
+  tokenVersion: number | null
 }
 
 export type TaiKhoanSumAggregateOutputType = {
   soLanDangNhapSai: number | null
+  otpFailedAttempts: number | null
+  tokenVersion: number | null
 }
 
 export type TaiKhoanMinAggregateOutputType = {
@@ -41,6 +45,9 @@ export type TaiKhoanMinAggregateOutputType = {
   soLanDangNhapSai: number | null
   maOTP: string | null
   thoiGianHetHanOTP: Date | null
+  otpFailedAttempts: number | null
+  otpLockedUntil: Date | null
+  tokenVersion: number | null
   ngayCapNhat: Date | null
 }
 
@@ -51,6 +58,9 @@ export type TaiKhoanMaxAggregateOutputType = {
   soLanDangNhapSai: number | null
   maOTP: string | null
   thoiGianHetHanOTP: Date | null
+  otpFailedAttempts: number | null
+  otpLockedUntil: Date | null
+  tokenVersion: number | null
   ngayCapNhat: Date | null
 }
 
@@ -61,6 +71,9 @@ export type TaiKhoanCountAggregateOutputType = {
   soLanDangNhapSai: number
   maOTP: number
   thoiGianHetHanOTP: number
+  otpFailedAttempts: number
+  otpLockedUntil: number
+  tokenVersion: number
   ngayCapNhat: number
   _all: number
 }
@@ -68,10 +81,14 @@ export type TaiKhoanCountAggregateOutputType = {
 
 export type TaiKhoanAvgAggregateInputType = {
   soLanDangNhapSai?: true
+  otpFailedAttempts?: true
+  tokenVersion?: true
 }
 
 export type TaiKhoanSumAggregateInputType = {
   soLanDangNhapSai?: true
+  otpFailedAttempts?: true
+  tokenVersion?: true
 }
 
 export type TaiKhoanMinAggregateInputType = {
@@ -81,6 +98,9 @@ export type TaiKhoanMinAggregateInputType = {
   soLanDangNhapSai?: true
   maOTP?: true
   thoiGianHetHanOTP?: true
+  otpFailedAttempts?: true
+  otpLockedUntil?: true
+  tokenVersion?: true
   ngayCapNhat?: true
 }
 
@@ -91,6 +111,9 @@ export type TaiKhoanMaxAggregateInputType = {
   soLanDangNhapSai?: true
   maOTP?: true
   thoiGianHetHanOTP?: true
+  otpFailedAttempts?: true
+  otpLockedUntil?: true
+  tokenVersion?: true
   ngayCapNhat?: true
 }
 
@@ -101,6 +124,9 @@ export type TaiKhoanCountAggregateInputType = {
   soLanDangNhapSai?: true
   maOTP?: true
   thoiGianHetHanOTP?: true
+  otpFailedAttempts?: true
+  otpLockedUntil?: true
+  tokenVersion?: true
   ngayCapNhat?: true
   _all?: true
 }
@@ -198,6 +224,9 @@ export type TaiKhoanGroupByOutputType = {
   soLanDangNhapSai: number
   maOTP: string | null
   thoiGianHetHanOTP: Date | null
+  otpFailedAttempts: number
+  otpLockedUntil: Date | null
+  tokenVersion: number
   ngayCapNhat: Date
   _count: TaiKhoanCountAggregateOutputType | null
   _avg: TaiKhoanAvgAggregateOutputType | null
@@ -231,6 +260,9 @@ export type TaiKhoanWhereInput = {
   soLanDangNhapSai?: Prisma.IntFilter<"TaiKhoan"> | number
   maOTP?: Prisma.StringNullableFilter<"TaiKhoan"> | string | null
   thoiGianHetHanOTP?: Prisma.DateTimeNullableFilter<"TaiKhoan"> | Date | string | null
+  otpFailedAttempts?: Prisma.IntFilter<"TaiKhoan"> | number
+  otpLockedUntil?: Prisma.DateTimeNullableFilter<"TaiKhoan"> | Date | string | null
+  tokenVersion?: Prisma.IntFilter<"TaiKhoan"> | number
   ngayCapNhat?: Prisma.DateTimeFilter<"TaiKhoan"> | Date | string
   nhanVien?: Prisma.XOR<Prisma.NhanVienScalarRelationFilter, Prisma.NhanVienWhereInput>
 }
@@ -242,6 +274,9 @@ export type TaiKhoanOrderByWithRelationInput = {
   soLanDangNhapSai?: Prisma.SortOrder
   maOTP?: Prisma.SortOrderInput | Prisma.SortOrder
   thoiGianHetHanOTP?: Prisma.SortOrderInput | Prisma.SortOrder
+  otpFailedAttempts?: Prisma.SortOrder
+  otpLockedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
+  tokenVersion?: Prisma.SortOrder
   ngayCapNhat?: Prisma.SortOrder
   nhanVien?: Prisma.NhanVienOrderByWithRelationInput
 }
@@ -256,6 +291,9 @@ export type TaiKhoanWhereUniqueInput = Prisma.AtLeast<{
   soLanDangNhapSai?: Prisma.IntFilter<"TaiKhoan"> | number
   maOTP?: Prisma.StringNullableFilter<"TaiKhoan"> | string | null
   thoiGianHetHanOTP?: Prisma.DateTimeNullableFilter<"TaiKhoan"> | Date | string | null
+  otpFailedAttempts?: Prisma.IntFilter<"TaiKhoan"> | number
+  otpLockedUntil?: Prisma.DateTimeNullableFilter<"TaiKhoan"> | Date | string | null
+  tokenVersion?: Prisma.IntFilter<"TaiKhoan"> | number
   ngayCapNhat?: Prisma.DateTimeFilter<"TaiKhoan"> | Date | string
   nhanVien?: Prisma.XOR<Prisma.NhanVienScalarRelationFilter, Prisma.NhanVienWhereInput>
 }, "maNV">
@@ -267,6 +305,9 @@ export type TaiKhoanOrderByWithAggregationInput = {
   soLanDangNhapSai?: Prisma.SortOrder
   maOTP?: Prisma.SortOrderInput | Prisma.SortOrder
   thoiGianHetHanOTP?: Prisma.SortOrderInput | Prisma.SortOrder
+  otpFailedAttempts?: Prisma.SortOrder
+  otpLockedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
+  tokenVersion?: Prisma.SortOrder
   ngayCapNhat?: Prisma.SortOrder
   _count?: Prisma.TaiKhoanCountOrderByAggregateInput
   _avg?: Prisma.TaiKhoanAvgOrderByAggregateInput
@@ -285,6 +326,9 @@ export type TaiKhoanScalarWhereWithAggregatesInput = {
   soLanDangNhapSai?: Prisma.IntWithAggregatesFilter<"TaiKhoan"> | number
   maOTP?: Prisma.StringNullableWithAggregatesFilter<"TaiKhoan"> | string | null
   thoiGianHetHanOTP?: Prisma.DateTimeNullableWithAggregatesFilter<"TaiKhoan"> | Date | string | null
+  otpFailedAttempts?: Prisma.IntWithAggregatesFilter<"TaiKhoan"> | number
+  otpLockedUntil?: Prisma.DateTimeNullableWithAggregatesFilter<"TaiKhoan"> | Date | string | null
+  tokenVersion?: Prisma.IntWithAggregatesFilter<"TaiKhoan"> | number
   ngayCapNhat?: Prisma.DateTimeWithAggregatesFilter<"TaiKhoan"> | Date | string
 }
 
@@ -294,6 +338,9 @@ export type TaiKhoanCreateInput = {
   soLanDangNhapSai?: number
   maOTP?: string | null
   thoiGianHetHanOTP?: Date | string | null
+  otpFailedAttempts?: number
+  otpLockedUntil?: Date | string | null
+  tokenVersion?: number
   ngayCapNhat?: Date | string
   nhanVien: Prisma.NhanVienCreateNestedOneWithoutTaiKhoanInput
 }
@@ -305,6 +352,9 @@ export type TaiKhoanUncheckedCreateInput = {
   soLanDangNhapSai?: number
   maOTP?: string | null
   thoiGianHetHanOTP?: Date | string | null
+  otpFailedAttempts?: number
+  otpLockedUntil?: Date | string | null
+  tokenVersion?: number
   ngayCapNhat?: Date | string
 }
 
@@ -314,6 +364,9 @@ export type TaiKhoanUpdateInput = {
   soLanDangNhapSai?: Prisma.IntFieldUpdateOperationsInput | number
   maOTP?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   thoiGianHetHanOTP?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  otpFailedAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  otpLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   ngayCapNhat?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   nhanVien?: Prisma.NhanVienUpdateOneRequiredWithoutTaiKhoanNestedInput
 }
@@ -325,6 +378,9 @@ export type TaiKhoanUncheckedUpdateInput = {
   soLanDangNhapSai?: Prisma.IntFieldUpdateOperationsInput | number
   maOTP?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   thoiGianHetHanOTP?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  otpFailedAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  otpLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   ngayCapNhat?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -335,6 +391,9 @@ export type TaiKhoanCreateManyInput = {
   soLanDangNhapSai?: number
   maOTP?: string | null
   thoiGianHetHanOTP?: Date | string | null
+  otpFailedAttempts?: number
+  otpLockedUntil?: Date | string | null
+  tokenVersion?: number
   ngayCapNhat?: Date | string
 }
 
@@ -344,6 +403,9 @@ export type TaiKhoanUpdateManyMutationInput = {
   soLanDangNhapSai?: Prisma.IntFieldUpdateOperationsInput | number
   maOTP?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   thoiGianHetHanOTP?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  otpFailedAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  otpLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   ngayCapNhat?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -354,6 +416,9 @@ export type TaiKhoanUncheckedUpdateManyInput = {
   soLanDangNhapSai?: Prisma.IntFieldUpdateOperationsInput | number
   maOTP?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   thoiGianHetHanOTP?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  otpFailedAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  otpLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   ngayCapNhat?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -369,11 +434,16 @@ export type TaiKhoanCountOrderByAggregateInput = {
   soLanDangNhapSai?: Prisma.SortOrder
   maOTP?: Prisma.SortOrder
   thoiGianHetHanOTP?: Prisma.SortOrder
+  otpFailedAttempts?: Prisma.SortOrder
+  otpLockedUntil?: Prisma.SortOrder
+  tokenVersion?: Prisma.SortOrder
   ngayCapNhat?: Prisma.SortOrder
 }
 
 export type TaiKhoanAvgOrderByAggregateInput = {
   soLanDangNhapSai?: Prisma.SortOrder
+  otpFailedAttempts?: Prisma.SortOrder
+  tokenVersion?: Prisma.SortOrder
 }
 
 export type TaiKhoanMaxOrderByAggregateInput = {
@@ -383,6 +453,9 @@ export type TaiKhoanMaxOrderByAggregateInput = {
   soLanDangNhapSai?: Prisma.SortOrder
   maOTP?: Prisma.SortOrder
   thoiGianHetHanOTP?: Prisma.SortOrder
+  otpFailedAttempts?: Prisma.SortOrder
+  otpLockedUntil?: Prisma.SortOrder
+  tokenVersion?: Prisma.SortOrder
   ngayCapNhat?: Prisma.SortOrder
 }
 
@@ -393,11 +466,16 @@ export type TaiKhoanMinOrderByAggregateInput = {
   soLanDangNhapSai?: Prisma.SortOrder
   maOTP?: Prisma.SortOrder
   thoiGianHetHanOTP?: Prisma.SortOrder
+  otpFailedAttempts?: Prisma.SortOrder
+  otpLockedUntil?: Prisma.SortOrder
+  tokenVersion?: Prisma.SortOrder
   ngayCapNhat?: Prisma.SortOrder
 }
 
 export type TaiKhoanSumOrderByAggregateInput = {
   soLanDangNhapSai?: Prisma.SortOrder
+  otpFailedAttempts?: Prisma.SortOrder
+  tokenVersion?: Prisma.SortOrder
 }
 
 export type TaiKhoanCreateNestedOneWithoutNhanVienInput = {
@@ -446,6 +524,9 @@ export type TaiKhoanCreateWithoutNhanVienInput = {
   soLanDangNhapSai?: number
   maOTP?: string | null
   thoiGianHetHanOTP?: Date | string | null
+  otpFailedAttempts?: number
+  otpLockedUntil?: Date | string | null
+  tokenVersion?: number
   ngayCapNhat?: Date | string
 }
 
@@ -455,6 +536,9 @@ export type TaiKhoanUncheckedCreateWithoutNhanVienInput = {
   soLanDangNhapSai?: number
   maOTP?: string | null
   thoiGianHetHanOTP?: Date | string | null
+  otpFailedAttempts?: number
+  otpLockedUntil?: Date | string | null
+  tokenVersion?: number
   ngayCapNhat?: Date | string
 }
 
@@ -480,6 +564,9 @@ export type TaiKhoanUpdateWithoutNhanVienInput = {
   soLanDangNhapSai?: Prisma.IntFieldUpdateOperationsInput | number
   maOTP?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   thoiGianHetHanOTP?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  otpFailedAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  otpLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   ngayCapNhat?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -489,6 +576,9 @@ export type TaiKhoanUncheckedUpdateWithoutNhanVienInput = {
   soLanDangNhapSai?: Prisma.IntFieldUpdateOperationsInput | number
   maOTP?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   thoiGianHetHanOTP?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  otpFailedAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  otpLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   ngayCapNhat?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -501,6 +591,9 @@ export type TaiKhoanSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   soLanDangNhapSai?: boolean
   maOTP?: boolean
   thoiGianHetHanOTP?: boolean
+  otpFailedAttempts?: boolean
+  otpLockedUntil?: boolean
+  tokenVersion?: boolean
   ngayCapNhat?: boolean
   nhanVien?: boolean | Prisma.NhanVienDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["taiKhoan"]>
@@ -512,6 +605,9 @@ export type TaiKhoanSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   soLanDangNhapSai?: boolean
   maOTP?: boolean
   thoiGianHetHanOTP?: boolean
+  otpFailedAttempts?: boolean
+  otpLockedUntil?: boolean
+  tokenVersion?: boolean
   ngayCapNhat?: boolean
   nhanVien?: boolean | Prisma.NhanVienDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["taiKhoan"]>
@@ -523,6 +619,9 @@ export type TaiKhoanSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   soLanDangNhapSai?: boolean
   maOTP?: boolean
   thoiGianHetHanOTP?: boolean
+  otpFailedAttempts?: boolean
+  otpLockedUntil?: boolean
+  tokenVersion?: boolean
   ngayCapNhat?: boolean
   nhanVien?: boolean | Prisma.NhanVienDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["taiKhoan"]>
@@ -534,10 +633,13 @@ export type TaiKhoanSelectScalar = {
   soLanDangNhapSai?: boolean
   maOTP?: boolean
   thoiGianHetHanOTP?: boolean
+  otpFailedAttempts?: boolean
+  otpLockedUntil?: boolean
+  tokenVersion?: boolean
   ngayCapNhat?: boolean
 }
 
-export type TaiKhoanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"maNV" | "password" | "trangThai" | "soLanDangNhapSai" | "maOTP" | "thoiGianHetHanOTP" | "ngayCapNhat", ExtArgs["result"]["taiKhoan"]>
+export type TaiKhoanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"maNV" | "password" | "trangThai" | "soLanDangNhapSai" | "maOTP" | "thoiGianHetHanOTP" | "otpFailedAttempts" | "otpLockedUntil" | "tokenVersion" | "ngayCapNhat", ExtArgs["result"]["taiKhoan"]>
 export type TaiKhoanInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   nhanVien?: boolean | Prisma.NhanVienDefaultArgs<ExtArgs>
 }
@@ -560,6 +662,9 @@ export type $TaiKhoanPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     soLanDangNhapSai: number
     maOTP: string | null
     thoiGianHetHanOTP: Date | null
+    otpFailedAttempts: number
+    otpLockedUntil: Date | null
+    tokenVersion: number
     ngayCapNhat: Date
   }, ExtArgs["result"]["taiKhoan"]>
   composites: {}
@@ -991,6 +1096,9 @@ export interface TaiKhoanFieldRefs {
   readonly soLanDangNhapSai: Prisma.FieldRef<"TaiKhoan", 'Int'>
   readonly maOTP: Prisma.FieldRef<"TaiKhoan", 'String'>
   readonly thoiGianHetHanOTP: Prisma.FieldRef<"TaiKhoan", 'DateTime'>
+  readonly otpFailedAttempts: Prisma.FieldRef<"TaiKhoan", 'Int'>
+  readonly otpLockedUntil: Prisma.FieldRef<"TaiKhoan", 'DateTime'>
+  readonly tokenVersion: Prisma.FieldRef<"TaiKhoan", 'Int'>
   readonly ngayCapNhat: Prisma.FieldRef<"TaiKhoan", 'DateTime'>
 }
     

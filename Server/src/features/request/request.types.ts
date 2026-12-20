@@ -14,6 +14,7 @@ export interface CreateRequestDto {
   lyDo: string;
   soGioOT?: number;
   isEmergency?: boolean;
+  maChamCong?: string;
 }
 
 export interface ReviewRequestDto {
@@ -39,4 +40,5 @@ export interface RequestResponse {
   lyDoTuChoi?: string | null;
   ngayGui: string;
   ngayDuyet?: string | null;
+  maChamCong?: string | null;
 }

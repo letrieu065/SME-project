@@ -69,6 +69,7 @@ export interface JwtUserPayload {
   email: string;
   maPB: string;
   roles: Role[];
+  tokenVersion: number;
   iat?: number;
   exp?: number;
 }
@@ -76,17 +77,7 @@ export interface JwtUserPayload {
 /**
  * Thông tin file đính kèm (Multer Uploaded File)
  */
-export interface UploadedFile {
-  fieldname: string;
-  originalname: string;
-  encoding: string;
-  mimetype: string;
-  size: number;
-  destination?: string;
-  filename?: string;
-  path?: string;
-  buffer?: Buffer;
-}
+export type UploadedFile = Express.Multer.File;
 
 /**
  * Mở rộng Express Request để chứa thông tin người dùng sau khi xác thực JWT

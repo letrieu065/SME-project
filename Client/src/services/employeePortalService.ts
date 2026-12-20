@@ -35,14 +35,16 @@ import {
 interface ServerAttendanceRecord {
   maChamCong: string;
   ngayLamViec: string;
-  checkinTime: string;
+  checkinTime?: string | null;
   checkOutTime?: string | null;
   khoangCachCheckIn: number;
   khoangCachCheckOut?: number | null;
-  trangThaiCheckIn: 'HOP_LE' | 'SAI_VI_TRI' | 'CONG_LOI' | 'NGHI_CO_PHEP' | 'VANG_KHONG_PHEP';
+  trangThaiCheckIn?: 'HOP_LE' | 'SAI_VI_TRI' | 'CONG_LOI' | 'NGHI_CO_PHEP' | 'VANG_KHONG_PHEP';
   trangThaiCheckOut?: string | null;
+  trangThai?: 'HOP_LE' | 'SAI_VI_TRI' | 'CONG_LOI' | 'NGHI_CO_PHEP' | 'VANG_KHONG_PHEP';
   soGioLamViec?: number;
   soCong?: number;
+  ot?: number;
   isDiMuon: boolean;
   isVeSom?: boolean;
 }
@@ -144,6 +146,7 @@ function mapServerTodayToShift(today: ServerAttendanceToday): TodayPersonalShift
     checkInTime: formatTimeHm(rec?.checkinTime),
     checkOutTime: formatTimeHm(rec?.checkOutTime),
     state,
+    attendanceStatus: rec?.trangThai ?? rec?.trangThaiCheckIn,
   };
 }
 
@@ -153,17 +156,24 @@ function mapServerAttendanceRecord(
   employeeName: string,
   department: string,
 ): AttendanceLogRecord {
+  const attendanceStatus = rec.trangThai ?? rec.trangThaiCheckIn;
   const status =
-    rec.trangThaiCheckIn === 'CONG_LOI' || rec.trangThaiCheckIn === 'SAI_VI_TRI'
+    attendanceStatus === 'NGHI_CO_PHEP'
+      ? 'leave'
+      : attendanceStatus === 'CONG_LOI' || attendanceStatus === 'SAI_VI_TRI' || attendanceStatus === 'VANG_KHONG_PHEP'
       ? 'error'
       : rec.isDiMuon
         ? 'late'
         : 'on_time';
   const statusLabel =
     status === 'error'
-      ? rec.trangThaiCheckIn === 'SAI_VI_TRI'
+        ? attendanceStatus === 'SAI_VI_TRI'
         ? 'Sai vị trí'
+          : attendanceStatus === 'VANG_KHONG_PHEP'
+            ? 'Vắng không phép'
         : 'Công lỗi'
+      : status === 'leave'
+        ? 'Nghỉ có phép'
       : status === 'late'
         ? 'Đi muộn'
         : 'Đúng giờ';
@@ -197,8 +207,6 @@ function mapRequestTypeLabel(type: RequestType): string {
       return 'Làm thêm giờ';
     case 'attendance_explanation':
       return 'Giải trình công';
-    case 'other':
-      return 'Khác';
   }
 }
 
@@ -281,6 +289,7 @@ export const employeePortalService = {
       checkInTime: formatTimeHm(res.data.checkinTime),
       checkOutTime: formatTimeHm(res.data.checkOutTime),
       state: 'working',
+      attendanceStatus: res.data.trangThai ?? res.data.trangThaiCheckIn,
     };
   },
 
@@ -345,6 +354,7 @@ export const employeePortalService = {
       checkInTime: formatTimeHm(res.data.checkinTime),
       checkOutTime: formatTimeHm(res.data.checkOutTime),
       state: 'completed',
+      attendanceStatus: res.data.trangThai ?? res.data.trangThaiCheckIn,
     };
   },
 
@@ -399,9 +409,9 @@ export const employeePortalService = {
       const d = new Date(item.ngayLamViec);
       const dayNum = Number.isNaN(d.getTime()) ? 1 : d.getDate();
       const status: PersonalTimesheetData['days'][number]['status'] =
-        item.trangThaiCheckIn === 'CONG_LOI' || item.trangThaiCheckIn === 'SAI_VI_TRI'
+        item.trangThai === 'CONG_LOI' || item.trangThai === 'SAI_VI_TRI' || item.trangThai === 'VANG_KHONG_PHEP'
           ? 'error'
-          : item.trangThaiCheckIn === 'NGHI_CO_PHEP'
+          : item.trangThai === 'NGHI_CO_PHEP'
             ? 'leave'
             : item.isDiMuon
               ? 'late'
@@ -422,7 +432,7 @@ export const employeePortalService = {
       statusLabel: data.soNgayCongLoi > 0 ? `Có ${data.soNgayCongLoi} công lỗi` : 'Hợp lệ',
       totalDays: Number(data.tongCongThucTe ?? 0),
       totalHoursLabel: `${totalHours.toFixed(1)} giờ`,
-      approvedOtLabel: '0 giờ',
+      approvedOtLabel: `${(data.danhSachChiTiet ?? []).reduce((sum, item) => sum + Number(item.ot ?? 0), 0).toFixed(2)} giờ`,
       days,
     };
   },
@@ -469,18 +479,8 @@ export const employeePortalService = {
         statusLabel: 'Chờ duyệt',
         summaryReason: payload.reason.trim(),
         timeDetail,
-        extraDetailLabel:
-          payload.type === 'leave'
-            ? 'Loại phép'
-            : payload.type === 'other'
-              ? 'Tiêu đề'
-              : undefined,
-        extraDetailValue:
-          payload.type === 'leave'
-            ? payload.leaveType
-            : payload.type === 'other'
-              ? payload.customTitle?.trim()
-              : undefined,
+        extraDetailLabel: payload.type === 'leave' ? 'Loại phép' : undefined,
+        extraDetailValue: payload.type === 'leave' ? payload.leaveType : undefined,
         attachmentName: payload.attachmentName,
         approverName: 'Quản lý',
         timeline: [
