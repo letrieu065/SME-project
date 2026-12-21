@@ -30,6 +30,15 @@ interface ServerEmployeeResponse {
   chucVu?: string;
   trangThai: 'DANG_LAM_VIEC' | 'DA_NGHI_VIEC';
   roles: Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'DIRECTOR' | 'ADMIN'>;
+  hopDongs?: Array<{
+    maHopDong: string;
+    loai: string;
+    ngayBatDau: string;
+    ngayKetThuc: string | null;
+    luongCoBan: number;
+    phuCap: number;
+    trangThai: string;
+  }>;
   emailDeliveryStatus?: 'SENT' | 'PENDING_RETRY';
 }
 
@@ -143,7 +152,16 @@ export function mapServerEmployeeToRecord(emp: ServerEmployeeResponse): Employee
     citizenId: emp.cccd ?? '',
     dependentsCount: Number(emp.soNguoiPhuThuoc ?? 0),
     remainingLeaveDays: Number(emp.soPhepNamConLai ?? 12),
-    contracts: [],
+    contracts: (emp.hopDongs ?? []).map((contract) => ({
+      id: contract.maHopDong,
+      code: contract.maHopDong,
+      type: contract.loai,
+      startDate: formatDateVi(contract.ngayBatDau),
+      endDate: contract.ngayKetThuc ? formatDateVi(contract.ngayKetThuc) : '—',
+      status: contract.trangThai,
+      baseSalary: String(contract.luongCoBan),
+      notes: `Phụ cấp: ${Number(contract.phuCap ?? 0).toLocaleString('vi-VN')} đ`,
+    })),
     emailDeliveryStatus: emp.emailDeliveryStatus,
   };
 }
@@ -344,12 +362,30 @@ export const employeeService = {
       return mockDelay(updated, 320);
     }
 
-    const res = await apiClient.patch<ApiResponse<ServerEmployeeResponse>, Record<string, unknown>>(
-      '/employees/profile/me',
-      {
-        ...(payload.phone !== undefined ? { soDienThoai: payload.phone } : {}),
-        ...(payload.address !== undefined ? { diaChi: payload.address } : {}),
-      },
+    if (payload.status === 'on_leave') {
+      throw new ApiClientError(
+        'Cơ sở dữ liệu hiện chỉ hỗ trợ trạng thái đang làm việc hoặc đã nghỉ việc.',
+        400,
+        'UNSUPPORTED_EMPLOYEE_STATUS',
+      );
+    }
+    const serverBody = {
+      ...(payload.fullName !== undefined ? { ten: payload.fullName.trim() } : {}),
+      ...(payload.citizenId !== undefined ? { cccd: payload.citizenId.trim() } : {}),
+      ...(payload.email !== undefined ? { mail: payload.email.trim().toLowerCase() } : {}),
+      ...(payload.phone !== undefined ? { soDienThoai: payload.phone.trim() } : {}),
+      ...(payload.address !== undefined ? { diaChi: payload.address.trim() } : {}),
+      ...(payload.gender !== undefined ? { gioiTinh: mapUiGenderToServer(payload.gender) } : {}),
+      ...(payload.dateOfBirth !== undefined ? { ngaySinh: toIsoDate(payload.dateOfBirth, '') } : {}),
+      ...(payload.joinDate !== undefined ? { ngayVaoLam: toIsoDate(payload.joinDate, '') } : {}),
+      ...(payload.jobTitle !== undefined ? { chucVu: payload.jobTitle.trim() } : {}),
+      ...(payload.department !== undefined ? { maPB: resolveDepartmentCode(payload.department) } : {}),
+      ...(payload.role !== undefined ? { vaiTro: mapUiRoleToServerRoles(payload.role)[0] } : {}),
+      ...(payload.status !== undefined ? { trangThai: payload.status === 'inactive' ? 'DA_NGHI_VIEC' : 'DANG_LAM_VIEC' } : {}),
+    };
+    const res = await apiClient.patch<ApiResponse<ServerEmployeeResponse>, typeof serverBody>(
+      `/employees/${encodeURIComponent(id)}`,
+      serverBody,
     );
     return mapServerEmployeeToRecord(res.data);
   },

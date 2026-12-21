@@ -22,6 +22,9 @@ router.get('/', authorize(['HR', 'ADMIN', 'MANAGER', 'DIRECTOR']), employeeContr
 // Tiếp nhận nhân sự mới
 router.post('/', authorize(['HR', 'ADMIN']), employeeController.createEmployee);
 
+// HR/Admin cập nhật hồ sơ nhân viên theo đúng mã trên URL.
+router.patch('/:id', authorize(['HR', 'ADMIN']), employeeController.updateEmployee);
+
 // Xem chi tiết hồ sơ
 router.get('/:id', authorize(['HR', 'ADMIN', 'MANAGER', 'DIRECTOR', 'EMPLOYEE']), employeeController.getEmployeeById);
 

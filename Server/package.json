@@ -14,7 +14,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "tsx prisma/seed.ts",
     "prisma:studio": "prisma studio",
-    "test": "node --import tsx --test tests/validation.test.ts tests/security-middleware.test.ts tests/regression.test.ts"
+    "test": "node --import tsx --test tests/validation.test.ts tests/security-middleware.test.ts tests/regression.test.ts ../Client/tests/request-mapping.test.ts ../Client/tests/client-regression.test.ts"
   },
   "keywords": [],
   "author": "",

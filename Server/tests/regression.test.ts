@@ -5,6 +5,55 @@ import { MAX_FILE_SIZE_BYTES, PROOF_FILE_FIELD, validateProofFile } from '../src
 import { validateCreateRequest } from '../src/features/request/request.validation';
 import { assertPublishablePayrollStatuses, calculatePayrollAmounts, normalizeKiLuong } from '../src/features/payroll/payroll.service';
 import { validateCreateContract, validateUpdateContract } from '../src/features/contract/contract.validation';
+import { validateUpdateEmployee } from '../src/features/employee/employee.validation';
+import { mapAttendanceLogForClient } from '../src/features/attendance/attendance.service';
+
+describe('Attendance API contract', () => {
+  it('returns the field names and display values expected by the frontend', () => {
+    const mapped = mapAttendanceLogForClient(
+      {
+        maChamCong: 'CC-TEST-001',
+        maNV: 'NV001',
+        ngayLamViec: new Date('2026-12-04T00:00:00.000Z'),
+        checkinTime: new Date('2026-12-04T01:00:00.000Z'),
+        checkOutTime: new Date('2026-12-04T10:00:00.000Z'),
+        soGioLamViec: 8,
+        trangThai: 'HOP_LE',
+        isDiMuon: false,
+        ghiChu: null,
+      },
+      'Nhân viên thử nghiệm',
+      'Nhân sự',
+    );
+
+    assert.equal(mapped.date, '04/12/2026');
+    assert.equal(mapped.workHours, '8h 00');
+    assert.equal(mapped.statusLabel, 'Đúng giờ');
+    assert.equal('workDate' in mapped, false);
+  });
+
+  it('shows missing checkout as an unresolved record instead of zero hours', () => {
+    const mapped = mapAttendanceLogForClient(
+      {
+        maChamCong: 'CC-TEST-002',
+        maNV: 'NV002',
+        ngayLamViec: new Date('2026-12-04T00:00:00.000Z'),
+        checkinTime: new Date('2026-12-04T01:00:00.000Z'),
+        checkOutTime: null,
+        soGioLamViec: 0,
+        trangThai: 'CONG_LOI',
+        isDiMuon: false,
+        ghiChu: 'Thiếu checkout',
+      },
+      'Nhân viên thử nghiệm',
+      'Nhân sự',
+    );
+
+    assert.equal(mapped.workHours, '—');
+    assert.equal(mapped.status, 'error');
+    assert.equal(mapped.statusLabel, 'Công lỗi');
+  });
+});
 
 describe('BUG-001 - upload minh chứng', () => {
   it('accepts supported images and uses fileMinhChung', () => {
@@ -58,6 +107,31 @@ describe('BUG-004 - system config payroll calculation', () => {
     assert.equal(changedConfig.thuNhapTinhThue, 9_000_000);
     assert.notEqual(defaultConfig.luongThucNhan, changedConfig.luongThucNhan);
   });
+
+  it('rejects zero standard workdays and invalid configuration ranges', () => {
+    assert.throws(
+      () => calculatePayrollAmounts({ ...input, congChuan: 0 }, { tyLeBaoHiemBatBuoc: 0.1, mucGiamTruBanThan: 0, mucGiamTruPhuThuoc: 0, heSoLuongOT: 1.5 }),
+      (error: { statusCode?: number }) => error.statusCode === 500,
+    );
+    assert.throws(
+      () => calculatePayrollAmounts(input, { tyLeBaoHiemBatBuoc: 1.01, mucGiamTruBanThan: 0, mucGiamTruPhuThuoc: 0, heSoLuongOT: 1.5 }),
+      (error: { statusCode?: number }) => error.statusCode === 500,
+    );
+    assert.throws(
+      () => calculatePayrollAmounts(input, { tyLeBaoHiemBatBuoc: 0.1, mucGiamTruBanThan: -1, mucGiamTruPhuThuoc: 0, heSoLuongOT: 1.5 }),
+      (error: { statusCode?: number }) => error.statusCode === 500,
+    );
+  });
+
+  it('floors taxable income and net salary at zero', () => {
+    const result = calculatePayrollAmounts(
+      { ...input, luongCoBan: 1_000_000, phuCap: 0, tongSoCong: 20, soNguoiPhuThuoc: 2 },
+      { tyLeBaoHiemBatBuoc: 0.1, mucGiamTruBanThan: 20_000_000, mucGiamTruPhuThuoc: 10_000_000, heSoLuongOT: 1.5 },
+    );
+    assert.equal(result.thuNhapTinhThue, 0);
+    assert.equal(result.thue, 0);
+    assert.equal(result.luongThucNhan, 900_000);
+  });
 });
 
 describe('BUG-007 - lương cơ bản hợp đồng', () => {
@@ -68,5 +142,30 @@ describe('BUG-007 - lương cơ bản hợp đồng', () => {
     assert.equal(validateCreateContract({ ...base, luongCoBan: -1 }).isValid, false);
     assert.equal(validateCreateContract({ ...base, luongCoBan: 1 }).isValid, true);
     assert.equal(validateUpdateContract({ luongCoBan: 0 }).isValid, false);
+  });
+});
+
+describe('Mục 2 - cập nhật hồ sơ nhân viên', () => {
+  it('validates the editable employee fields and rejects invalid privileged data', () => {
+    const valid = validateUpdateEmployee({
+      ten: 'Nguyễn Văn A',
+      mail: 'nv.a@example.com',
+      cccd: '012345678901',
+      soDienThoai: '0912345678',
+      vaiTro: 'EMPLOYEE',
+      trangThai: 'DANG_LAM_VIEC',
+    });
+    assert.equal(valid.isValid, true);
+    assert.equal(valid.sanitizedData?.mail, 'nv.a@example.com');
+
+    const invalid = validateUpdateEmployee({
+      mail: 'not-an-email',
+      cccd: '123',
+      vaiTro: 'UNKNOWN',
+    });
+    assert.equal(invalid.isValid, false);
+    assert.ok(invalid.errors.some((error) => error.field === 'mail'));
+    assert.ok(invalid.errors.some((error) => error.field === 'cccd'));
+    assert.ok(invalid.errors.some((error) => error.field === 'vaiTro'));
   });
 });

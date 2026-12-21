@@ -10,6 +10,7 @@ import prisma from '../../config/prisma';
 import { AppError } from '../../utils/app-error.util';
 import {
   CreateEmployeeDto,
+  UpdateEmployeeDto,
   UpdateMyProfileDto,
   GetEmployeesQueryDto,
   EmployeeResponse,
@@ -33,6 +34,7 @@ const mapToEmployeeResponse = (record: any): EmployeeResponse => ({
   maNV: record.maNV,
   ten: record.ten,
   mail: record.mail,
+  cccd: record.cccd,
   soDienThoai: record.soDienThoai,
   diaChi: record.diaChi,
   gioiTinh: record.gioiTinh,
@@ -42,8 +44,20 @@ const mapToEmployeeResponse = (record: any): EmployeeResponse => ({
   soNguoiPhuThuoc: record.soNguoiPhuThuoc,
   maPB: record.maPB,
   tenPB: record.phongBan?.tenPB,
+  chucVu: record.chucVu,
   trangThai: record.trangThai,
   roles: record.vaiTro ? [record.vaiTro] : [],
+  hopDongs: Array.isArray(record.hopDongs)
+    ? record.hopDongs.map((contract: any) => ({
+        maHopDong: contract.maHopDong,
+        loai: contract.loai,
+        ngayBatDau: contract.ngayBatDau instanceof Date ? contract.ngayBatDau.toISOString().slice(0, 10) : contract.ngayBatDau,
+        ngayKetThuc: contract.ngayKetThuc instanceof Date ? contract.ngayKetThuc.toISOString().slice(0, 10) : contract.ngayKetThuc ?? null,
+        luongCoBan: Number(contract.luongCoBan),
+        phuCap: Number(contract.phuCap ?? 0),
+        trangThai: contract.trangThai,
+      }))
+    : undefined,
 });
 
 export const getAllEmployees = async (
@@ -111,6 +125,18 @@ export const getEmployeeById = async (
     where: { maNV },
     include: {
       phongBan: { select: { tenPB: true } },
+      hopDongs: {
+        orderBy: { ngayBatDau: 'desc' },
+        select: {
+          maHopDong: true,
+          loai: true,
+          ngayBatDau: true,
+          ngayKetThuc: true,
+          luongCoBan: true,
+          phuCap: true,
+          trangThai: true,
+        },
+      },
     },
   });
 
@@ -131,8 +157,11 @@ export const getEmployeeById = async (
   return mapToEmployeeResponse(employee);
 };
 
-export const createEmployee = async (employeeData: CreateEmployeeDto): Promise<EmployeeResponse> => {
+export const createEmployee = async (employeeData: CreateEmployeeDto, currentUser: JwtUserPayload): Promise<EmployeeResponse> => {
   const vaiTro: Role = employeeData.roles?.[0] ?? 'EMPLOYEE';
+  if (!currentUser.roles.includes('ADMIN') && ['ADMIN', 'DIRECTOR', 'HR'].includes(vaiTro)) {
+    throw new AppError(403, 'HR không được tạo tài khoản với vai trò đặc quyền');
+  }
   const temporaryPassword = generateTemporaryPassword();
   const hashedPassword = await bcrypt.hash(temporaryPassword, BCRYPT_SALT_ROUNDS);
 
@@ -238,4 +267,81 @@ export const updateMyProfile = async (
   });
 
   return mapToEmployeeResponse(updatedEmployee);
+};
+
+export const updateEmployee = async (
+  maNV: string,
+  employeeData: UpdateEmployeeDto,
+  currentUser: JwtUserPayload,
+): Promise<EmployeeResponse> => {
+  const existing = await prisma.nhanVien.findUnique({
+    where: { maNV },
+    include: { taiKhoan: true },
+  });
+  if (!existing) throw new AppError(404, 'Không tìm thấy hồ sơ nhân viên');
+
+  const isAdmin = currentUser.roles.includes('ADMIN');
+  const isHr = currentUser.roles.includes('HR');
+  if (isHr && !isAdmin && ['ADMIN', 'DIRECTOR', 'HR'].includes(employeeData.vaiTro ?? existing.vaiTro)) {
+    throw new AppError(403, 'HR không được gán hoặc chỉnh sửa vai trò đặc quyền của tài khoản này');
+  }
+  if (isHr && !isAdmin && ['ADMIN', 'DIRECTOR'].includes(existing.vaiTro)) {
+    throw new AppError(403, 'HR không được chỉnh sửa tài khoản ADMIN hoặc DIRECTOR');
+  }
+
+  if (employeeData.maPB !== undefined) {
+    const department = await prisma.phongBan.findUnique({ where: { maPB: employeeData.maPB } });
+    if (!department) throw new AppError(404, `Không tìm thấy phòng ban '${employeeData.maPB}'`);
+  }
+
+  if (employeeData.mail !== undefined || employeeData.cccd !== undefined) {
+    const duplicate = await prisma.nhanVien.findFirst({
+      where: {
+        maNV: { not: maNV },
+        OR: [
+          ...(employeeData.mail !== undefined ? [{ mail: employeeData.mail }] : []),
+          ...(employeeData.cccd !== undefined ? [{ cccd: employeeData.cccd }] : []),
+        ],
+      },
+      select: { mail: true, cccd: true },
+    });
+    if (duplicate) throw new AppError(409, 'Email hoặc CCCD đã được sử dụng bởi nhân viên khác');
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const nextStatus = employeeData.trangThai ?? existing.trangThai;
+    const updatedEmployee = await tx.nhanVien.update({
+      where: { maNV },
+      data: {
+        ...(employeeData.ten !== undefined && { ten: employeeData.ten }),
+        ...(employeeData.cccd !== undefined && { cccd: employeeData.cccd }),
+        ...(employeeData.mail !== undefined && { mail: employeeData.mail }),
+        ...(employeeData.diaChi !== undefined && { diaChi: employeeData.diaChi }),
+        ...(employeeData.gioiTinh !== undefined && { gioiTinh: employeeData.gioiTinh }),
+        ...(employeeData.ngaySinh !== undefined && { ngaySinh: new Date(employeeData.ngaySinh) }),
+        ...(employeeData.soDienThoai !== undefined && { soDienThoai: employeeData.soDienThoai }),
+        ...(employeeData.ngayVaoLam !== undefined && { ngayVaoLam: new Date(employeeData.ngayVaoLam) }),
+        ...(employeeData.chucVu !== undefined && { chucVu: employeeData.chucVu }),
+        ...(employeeData.maPB !== undefined && { maPB: employeeData.maPB }),
+        ...(employeeData.vaiTro !== undefined && { vaiTro: employeeData.vaiTro }),
+        ...(employeeData.trangThai !== undefined && { trangThai: nextStatus }),
+      },
+      include: { phongBan: { select: { tenPB: true } }, hopDongs: true },
+    });
+
+    if (existing.taiKhoan && nextStatus === 'DA_NGHI_VIEC') {
+      await tx.taiKhoan.update({
+        where: { maNV },
+        data: { trangThai: 'BI_KHOA', tokenVersion: { increment: 1 } },
+      });
+    } else if (existing.taiKhoan && existing.trangThai === 'DA_NGHI_VIEC' && nextStatus === 'DANG_LAM_VIEC') {
+      await tx.taiKhoan.update({
+        where: { maNV },
+        data: { trangThai: 'HOAT_DONG', soLanDangNhapSai: 0, tokenVersion: { increment: 1 } },
+      });
+    }
+    return updatedEmployee;
+  });
+
+  return mapToEmployeeResponse(updated);
 };

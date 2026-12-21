@@ -1,4 +1,3 @@
-import { MOCK_SHIFT_TEMPLATES } from './attendanceMock';
 import type { SettingsBundle } from '../types/settings';
 
 export const MOCK_SETTINGS_BUNDLE: SettingsBundle = {
@@ -67,7 +66,7 @@ export const MOCK_SETTINGS_BUNDLE: SettingsBundle = {
     },
     {
       role: 'Quản lý',
-      description: 'Theo dõi bộ phận, phê duyệt yêu cầu và xem lịch phân ca.',
+      description: 'Theo dõi bộ phận, phê duyệt yêu cầu và điều chỉnh dữ liệu công.',
       userCount: 1,
     },
     {
@@ -133,7 +132,7 @@ export const MOCK_SETTINGS_BUNDLE: SettingsBundle = {
     {
       id: 'PERM-05',
       module: 'Chấm công',
-      featureName: 'Phân ca & điều chỉnh dữ liệu công',
+      featureName: 'Điều chỉnh dữ liệu công',
       levels: {
         'Quản trị viên': 'full',
         'Nhân sự': 'full',
@@ -161,7 +160,6 @@ export const MOCK_SETTINGS_BUNDLE: SettingsBundle = {
     lateGraceMinutes: 15,
     earlyLeaveGraceMinutes: 15,
     requireGpsCheckin: true,
-    shiftTemplates: structuredClone(MOCK_SHIFT_TEMPLATES),
   },
   leavePolicy: {
     annualLeaveDays: 12,

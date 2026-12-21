@@ -17,6 +17,7 @@ import requestRoutes from '../features/request/request.routes';
 import payrollRoutes from '../features/payroll/payroll.routes';
 import exportRoutes from '../features/export/export.routes';
 import systemConfigRoutes from '../features/system-config/systemConfig.routes';
+import notificationRoutes from '../features/notification/notification.routes';
 
 const router = Router();
 
@@ -31,5 +32,7 @@ router.use('/requests', requestRoutes);
 router.use('/payroll', payrollRoutes);
 router.use('/exports', exportRoutes);
 router.use('/system/configs', systemConfigRoutes);
+router.use('/notifications', notificationRoutes);
+router.use('/me/notifications', notificationRoutes);
 
 export default router;

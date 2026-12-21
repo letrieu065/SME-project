@@ -3,9 +3,9 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   FileX2,
   Search,
-  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AttendanceLogDetailModal } from '../components/attendance/AttendanceLogDetailModal';
@@ -139,11 +139,11 @@ export function AttendanceLogsPage() {
         {/* 3 Stat Cards matching Figma 285:5799 */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="flex h-[120px] flex-col justify-between rounded-[12px] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(36,52,71,0.03)]">
-            <Users className="h-[22px] w-[22px] text-[#526478]" strokeWidth={1.8} />
+            <ClipboardList className="h-[22px] w-[22px] text-[#526478]" strokeWidth={1.8} />
             <p className="text-[32px] font-bold leading-none text-[#247b95]">
               {String(stats.total).padStart(2, '0')}
             </p>
-            <p className="text-[13px] text-[#526478]">Tổng nhân viên</p>
+            <p className="text-[13px] text-[#526478]">Bản ghi chấm công</p>
           </div>
 
           <div className="flex h-[120px] flex-col justify-between rounded-[12px] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(36,52,71,0.03)]">
@@ -271,7 +271,6 @@ export function AttendanceLogsPage() {
                     <th className="rounded-l-md px-4 py-3">Nhân viên</th>
                     <th className="px-4 py-3">Mã NV</th>
                     <th className="px-4 py-3">Ngày</th>
-                    <th className="px-4 py-3">Ca</th>
                     <th className="px-4 py-3">Giờ vào</th>
                     <th className="px-4 py-3">Giờ ra</th>
                     <th className="px-4 py-3">Giờ công</th>
@@ -287,7 +286,6 @@ export function AttendanceLogsPage() {
                       <td className="px-4 font-medium">{log.employeeName}</td>
                       <td className="px-4 text-[#526478]">{log.employeeCode}</td>
                       <td className="px-4">{log.date}</td>
-                      <td className="px-4">{log.shiftCode}</td>
                       <td className="px-4">{log.checkIn}</td>
                       <td className="px-4">{log.checkOut}</td>
                       <td className="px-4">{log.workHours}</td>
@@ -313,7 +311,7 @@ export function AttendanceLogsPage() {
 
             <div className="mt-4 flex items-center justify-between pt-2 text-[13px] text-[#526478]">
               <p>
-                Hiển thị {logs.length}/{logs.length} nhân viên
+                Hiển thị {logs.length}/{logs.length} bản ghi chấm công
               </p>
               <div className="flex items-center gap-3">
                 <ChevronLeft className="h-4 w-4 opacity-40" />

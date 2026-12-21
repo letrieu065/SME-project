@@ -230,19 +230,6 @@ export function EmployeeHomePage() {
             </h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Link
-                to="/employee/attendance/schedule"
-                className="flex flex-col gap-2 rounded-[12px] bg-white p-6 shadow-[0_1px_2px_rgba(36,52,71,0.03)] transition-colors hover:bg-[#e6faff]/40"
-              >
-                <Calendar className="h-5 w-5 text-[#526478]" />
-                <p className="mt-1 text-[16px] font-semibold text-[#243447]">
-                  Lịch làm việc
-                </p>
-                <p className="text-[13px] text-[#526478]">
-                  Theo dõi ca làm được phân
-                </p>
-              </Link>
-
-              <Link
                 to="/employee/requests"
                 className="flex flex-col gap-2 rounded-[12px] bg-white p-6 shadow-[0_1px_2px_rgba(36,52,71,0.03)] transition-colors hover:bg-[#e6faff]/40"
               >

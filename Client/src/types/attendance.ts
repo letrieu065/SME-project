@@ -1,35 +1,3 @@
-export interface ShiftTemplate {
-  id: string;
-  code: string;
-  name: string;
-  startTime: string;
-  endTime: string;
-}
-
-export interface WeekDayColumn {
-  key: string;
-  label: string;
-  isWeekend: boolean;
-}
-
-export type ShiftCellType = 'shift' | 'leave' | 'empty';
-
-export interface ShiftAssignmentCell {
-  dayKey: string;
-  type: ShiftCellType;
-  shiftCode?: string;
-  timeRange?: string;
-  label?: string;
-}
-
-export interface EmployeeWeeklySchedule {
-  employeeId: string;
-  employeeCode: string;
-  employeeName: string;
-  department: string;
-  cells: Record<string, ShiftAssignmentCell>;
-}
-
 export type AttendanceLogStatus = 'on_time' | 'late' | 'error' | 'leave';
 
 export interface AttendanceLogRecord {
@@ -39,7 +7,6 @@ export interface AttendanceLogRecord {
   employeeName: string;
   department: string;
   date: string;
-  shiftCode: string;
   checkIn: string;
   checkOut: string;
   workHours: string;

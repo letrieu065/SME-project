@@ -5,8 +5,6 @@ import { LoadingState } from '../components/common/LoadingState';
 import { AttendanceQualityCard } from '../components/dashboard/AttendanceQualityCard';
 import { KpiCard } from '../components/dashboard/KpiCard';
 import { PendingRequestsCard } from '../components/dashboard/PendingRequestsCard';
-import { ScheduleCalendarSection } from '../components/dashboard/ScheduleCalendarSection';
-import { TodayScheduleCard } from '../components/dashboard/TodayScheduleCard';
 import { dashboardService } from '../services/dashboardService';
 import type { AsyncStatus } from '../types/common';
 import type { DashboardOverviewData } from '../types/dashboard';
@@ -45,7 +43,7 @@ export function DashboardPage() {
           Tổng quan quản lý
         </h1>
         <p className="text-[15px] font-normal text-[#526478]">
-          Theo dõi nhân sự, lịch làm việc và yêu cầu của bộ phận.
+          Theo dõi nhân sự, chấm công và yêu cầu của bộ phận.
         </p>
       </div>
 
@@ -73,24 +71,11 @@ export function DashboardPage() {
             ))}
           </div>
 
-          {/* Pending Requests (8 cols) + Today Shift (4 cols) */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-8">
-              <PendingRequestsCard requests={data.pendingRequests} />
-            </div>
-            <div className="lg:col-span-4">
-              <TodayScheduleCard todayShift={data.todayShift} />
-            </div>
-          </div>
+          <PendingRequestsCard requests={data.pendingRequests} />
 
           {/* Attendance Quality Bars */}
           <AttendanceQualityCard items={data.attendanceQuality} />
 
-          {/* Calendar & Shift Breakdown */}
-          <ScheduleCalendarSection
-            schedules={data.calendarSchedules}
-            defaultSelectedDateIso={data.defaultSelectedDateIso}
-          />
         </>
       )}
     </div>

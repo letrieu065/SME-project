@@ -14,7 +14,7 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/', contractController.getAllContracts);
-router.post('/', authorize(['HR']), contractController.createContract);
-router.put('/:id', authorize(['HR']), contractController.updateContract);
+router.post('/', authorize(['HR', 'ADMIN']), contractController.createContract);
+router.put('/:id', authorize(['HR', 'ADMIN']), contractController.updateContract);
 
 export default router;

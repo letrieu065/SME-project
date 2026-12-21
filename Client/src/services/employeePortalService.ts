@@ -5,7 +5,6 @@ import {
   MOCK_PERSONAL_PAYSLIPS,
   MOCK_PERSONAL_PROFILE,
   MOCK_PERSONAL_REQUESTS,
-  MOCK_PERSONAL_SCHEDULE,
   MOCK_PERSONAL_TIMESHEET,
 } from '../data/employeePortalMock';
 import type { AttendanceLogRecord } from '../types/attendance';
@@ -17,7 +16,6 @@ import type {
   GpsCheckPayload,
   PersonalEmployeeProfile,
   PersonalPayslipItem,
-  PersonalScheduleData,
   PersonalTimesheetData,
   TodayPersonalShift,
   UpdatePersonalContactPayload,
@@ -25,6 +23,10 @@ import type {
 import type { CreateRequestPayload, RequestRecord, RequestType } from '../types/request';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
 import { authService, readStoredSession } from './authService';
+import {
+  applyReadState,
+  markNotificationAsRead,
+} from './notificationReadState';
 import { employeeService } from './employeeService';
 import {
   buildCreateRequestFormData,
@@ -94,7 +96,6 @@ interface ServerPayslip {
 }
 
 let overviewStore: EmployeePortalOverview = structuredClone(MOCK_EMPLOYEE_OVERVIEW);
-const scheduleStore: PersonalScheduleData = structuredClone(MOCK_PERSONAL_SCHEDULE);
 let logsStore: AttendanceLogRecord[] = structuredClone(MOCK_PERSONAL_ATTENDANCE_LOGS);
 let timesheetStore: PersonalTimesheetData = structuredClone(MOCK_PERSONAL_TIMESHEET);
 let requestsStore: RequestRecord[] = structuredClone(MOCK_PERSONAL_REQUESTS);
@@ -189,7 +190,6 @@ function mapServerAttendanceRecord(
     employeeName,
     department,
     date: formatDateVi(rec.ngayLamViec),
-    shiftCode: 'HC',
     checkIn: formatTimeHm(rec.checkinTime) ?? '—',
     checkOut: formatTimeHm(rec.checkOutTime) ?? '—',
     workHours: hours > 0 ? `${h}h ${String(m).padStart(2, '0')}` : '—',
@@ -325,7 +325,6 @@ export const employeePortalService = {
           employeeName: profileStore.fullName,
           department: profileStore.department,
           date: formatToday(),
-          shiftCode: 'HC',
           checkIn: nextShift.checkInTime ?? '08:00',
           checkOut: timeNow,
           workHours: '8h 00',
@@ -356,13 +355,6 @@ export const employeePortalService = {
       state: 'completed',
       attendanceStatus: res.data.trangThai ?? res.data.trangThaiCheckIn,
     };
-  },
-
-  async getMySchedule(): Promise<PersonalScheduleData> {
-    if (isMockMode) {
-      return mockDelay(scheduleStore, 220);
-    }
-    return scheduleStore;
   },
 
   async getMyAttendanceLogs(): Promise<AttendanceLogRecord[]> {
@@ -645,7 +637,8 @@ export const employeePortalService = {
     if (isMockMode) {
       return mockDelay(notificationsStore, 220);
     }
-    return [];
+    const response = await apiClient.get<ApiResponse<EmployeeNotificationItem[]>>('/me/notifications');
+    return applyReadState(response.data ?? []);
   },
 
   async markNotificationRead(id: string): Promise<EmployeeNotificationItem[]> {
@@ -655,6 +648,11 @@ export const employeePortalService = {
       );
       return mockDelay(notificationsStore, 150);
     }
-    return [];
+    await apiClient.patch<ApiResponse<EmployeeNotificationItem[]>, Record<string, never>>(
+      `/me/notifications/${encodeURIComponent(id)}/read`,
+      {},
+    );
+    markNotificationAsRead(id);
+    return this.getMyNotifications();
   },
 };

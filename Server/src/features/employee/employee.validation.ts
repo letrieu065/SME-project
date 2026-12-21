@@ -4,7 +4,7 @@
  * @module features/employee/validation
  */
 
-import { CreateEmployeeDto, UpdateMyProfileDto, GetEmployeesQueryDto } from './employee.types';
+import { CreateEmployeeDto, UpdateEmployeeDto, UpdateMyProfileDto, GetEmployeesQueryDto } from './employee.types';
 import { ValidationResult, FieldError, EmployeeStatus, Gender, Role } from '../../types';
 
 const CCCD_REGEX = /^\d{12}$/;
@@ -169,6 +169,61 @@ export const validateUpdateMyProfile = (data: any): ValidationResult<UpdateMyPro
     sanitizedData,
     errors: [],
   };
+};
+
+export const validateUpdateEmployee = (data: unknown): ValidationResult<UpdateEmployeeDto> => {
+  const errors: FieldError[] = [];
+  if (!data || typeof data !== 'object') {
+    return { isValid: false, errors: [{ field: 'body', message: 'Dữ liệu cập nhật không hợp lệ' }] };
+  }
+
+  const raw = data as Record<string, unknown>;
+  const sanitizedData: UpdateEmployeeDto = {};
+  const textFields: Array<keyof UpdateEmployeeDto> = [
+    'ten', 'cccd', 'mail', 'diaChi', 'ngaySinh', 'soDienThoai', 'ngayVaoLam', 'chucVu', 'maPB',
+  ];
+
+  for (const field of textFields) {
+    if (raw[field] !== undefined) {
+      if (typeof raw[field] !== 'string' || raw[field].trim().length === 0) {
+        errors.push({ field, message: 'Giá trị không được để trống' });
+      } else {
+        (sanitizedData as Record<string, unknown>)[field] = raw[field].trim();
+      }
+    }
+  }
+
+  if (sanitizedData.cccd !== undefined && !CCCD_REGEX.test(sanitizedData.cccd)) {
+    errors.push({ field: 'cccd', message: 'CCCD phải gồm đúng 12 chữ số' });
+  }
+  if (sanitizedData.mail !== undefined && !EMAIL_REGEX.test(sanitizedData.mail)) {
+    errors.push({ field: 'mail', message: 'Email không đúng định dạng' });
+  }
+  if (sanitizedData.soDienThoai !== undefined && !PHONE_REGEX.test(sanitizedData.soDienThoai)) {
+    errors.push({ field: 'soDienThoai', message: 'Số điện thoại không đúng định dạng' });
+  }
+  for (const field of ['ngaySinh', 'ngayVaoLam'] as const) {
+    if (sanitizedData[field] !== undefined && Number.isNaN(Date.parse(sanitizedData[field]!))) {
+      errors.push({ field, message: `${field === 'ngaySinh' ? 'Ngày sinh' : 'Ngày vào làm'} không hợp lệ` });
+    }
+  }
+  if (raw.gioiTinh !== undefined) {
+    if (!VALID_GENDERS.includes(raw.gioiTinh as Gender)) errors.push({ field: 'gioiTinh', message: 'Giới tính không hợp lệ' });
+    else sanitizedData.gioiTinh = raw.gioiTinh as Gender;
+  }
+  if (raw.vaiTro !== undefined) {
+    if (!VALID_ROLES.includes(raw.vaiTro as Role)) errors.push({ field: 'vaiTro', message: 'Vai trò không hợp lệ' });
+    else sanitizedData.vaiTro = raw.vaiTro as Role;
+  }
+  if (raw.trangThai !== undefined) {
+    if (!VALID_EMPLOYEE_STATUSES.includes(raw.trangThai as EmployeeStatus)) errors.push({ field: 'trangThai', message: 'Trạng thái nhân viên không hợp lệ' });
+    else sanitizedData.trangThai = raw.trangThai as EmployeeStatus;
+  }
+
+  if (Object.keys(sanitizedData).length === 0 && errors.length === 0) {
+    errors.push({ field: 'body', message: 'Cần cung cấp ít nhất một trường cần cập nhật' });
+  }
+  return errors.length > 0 ? { isValid: false, errors } : { isValid: true, sanitizedData, errors: [] };
 };
 
 export const validateGetEmployeesQuery = (query: any): ValidationResult<GetEmployeesQueryDto> => {

@@ -72,7 +72,97 @@ const createVnDateTime = (dateStr: string, timeStr: string): Date => {
   return new Date(`${dateStr}T${timeStr}+07:00`);
 };
 
-const toAttendanceResponse = (record: any): AttendanceRecordResponse => {
+export interface AttendanceLogListItem {
+  id: string;
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  date: string;
+  checkIn: string;
+  checkOut: string;
+  workHours: string;
+  status: 'on_time' | 'late' | 'error';
+  statusLabel: string;
+  note?: string;
+}
+
+const formatAttendanceDate = (date: Date): string => {
+  const [year, month, day] = date.toISOString().slice(0, 10).split('-');
+  return `${day}/${month}/${year}`;
+};
+
+const formatWorkHours = (soGioLamViec: number, hasCheckIn: boolean, hasCheckOut: boolean): string => {
+  if (!hasCheckIn || !hasCheckOut) return '—';
+  const safeHours = Math.max(0, soGioLamViec);
+  const hours = Math.floor(safeHours);
+  const minutes = Math.round((safeHours - hours) * 60);
+  return `${hours}h ${String(minutes).padStart(2, '0')}`;
+};
+
+const getAttendanceLogStatus = (
+  trangThai: string,
+  isDiMuon: boolean,
+): { status: AttendanceLogListItem['status']; statusLabel: string } => {
+  if (trangThai === 'CONG_LOI' || trangThai === 'SAI_VI_TRI') {
+    return { status: 'error', statusLabel: 'Công lỗi' };
+  }
+  if (isDiMuon) return { status: 'late', statusLabel: 'Đi muộn' };
+  return { status: 'on_time', statusLabel: 'Đúng giờ' };
+};
+
+export const mapAttendanceLogForClient = (record: {
+  maChamCong: string;
+  maNV: string;
+  ngayLamViec: Date;
+  checkinTime: Date | null;
+  checkOutTime: Date | null;
+  soGioLamViec: number | { toString(): string } | null;
+  trangThai: string;
+  isDiMuon: boolean;
+  ghiChu: string | null;
+}, employeeName: string, department: string): AttendanceLogListItem => {
+  const status = getAttendanceLogStatus(record.trangThai, record.isDiMuon);
+  const workHours = Number(record.soGioLamViec ?? 0);
+  return {
+    id: record.maChamCong,
+    employeeId: record.maNV,
+    employeeCode: record.maNV,
+    employeeName,
+    department,
+    date: formatAttendanceDate(record.ngayLamViec),
+    checkIn: record.checkinTime ? record.checkinTime.toISOString().slice(11, 16) : '--:--',
+    checkOut: record.checkOutTime ? record.checkOutTime.toISOString().slice(11, 16) : '--:--',
+    workHours: formatWorkHours(workHours, Boolean(record.checkinTime), Boolean(record.checkOutTime)),
+    status: status.status,
+    statusLabel: status.statusLabel,
+    note: record.ghiChu ?? '',
+  };
+};
+
+interface AttendanceResponseRecord {
+  maChamCong: string;
+  ngayLamViec: Date | string;
+  checkinTime: Date | string | null;
+  checkoutTime?: Date | string | null;
+  checkOutTime?: Date | string | null;
+  khoangCachCheckin?: number | string | { toString(): string } | null;
+  khoangCachCheckIn?: number | string | { toString(): string } | null;
+  khoangCachCheckout?: number | string | { toString(): string } | null;
+  khoangCachCheckOut?: number | string | { toString(): string } | null;
+  trangThaiCheckin?: string | null;
+  trangThaiCheckIn?: string | null;
+  trangThaiCheckout?: string | null;
+  trangThaiCheckOut?: string | null;
+  trangThai: string;
+  soGioLamViec?: number | string | { toString(): string } | null;
+  soCong?: number | string | { toString(): string } | null;
+  ot?: number | string | { toString(): string } | null;
+  isDiMuon: boolean;
+  isVeSom?: boolean;
+}
+
+const toAttendanceResponse = (record: AttendanceResponseRecord): AttendanceRecordResponse => {
   const ngayStr =
     record.ngayLamViec instanceof Date
       ? record.ngayLamViec.toISOString().split('T')[0]
@@ -531,21 +621,11 @@ export const getCompanyAttendanceLogs = async (params: {
   });
 
   const mapped = logs.map((log) => {
-    const isError = log.trangThai === 'CONG_LOI' || log.trangThai === 'SAI_VI_TRI';
-    const derivedStatus = isError ? 'error' : log.isDiMuon ? 'late' : 'on_time';
-    return {
-      id: log.maChamCong,
-      employeeId: log.maNV,
-      employeeCode: log.maNV,
-      employeeName: log.nhanVien?.ten ?? log.maNV,
-      department: log.nhanVien?.phongBan?.tenPB ?? '—',
-      workDate: log.ngayLamViec.toISOString().slice(0, 10),
-      checkIn: log.checkinTime ? log.checkinTime.toISOString().slice(11, 16) : '--:--',
-      checkOut: log.checkOutTime ? log.checkOutTime.toISOString().slice(11, 16) : '--:--',
-      workHours: Number(log.soGioLamViec ?? 0),
-      status: derivedStatus,
-      note: log.ghiChu ?? '',
-    };
+    return mapAttendanceLogForClient(
+      log,
+      log.nhanVien?.ten ?? log.maNV,
+      log.nhanVien?.phongBan?.tenPB ?? '—',
+    );
   });
 
   const searchLower = params.search.trim().toLowerCase();
@@ -612,19 +692,11 @@ export const adjustAttendanceLog = async (
     },
   });
 
-  return {
-    id: updated.maChamCong,
-    employeeId: updated.maNV,
-    employeeCode: updated.maNV,
-    employeeName: existing.nhanVien?.ten ?? updated.maNV,
-    department: existing.nhanVien?.phongBan?.tenPB ?? '—',
-    workDate: dateStr,
-    checkIn: updated.checkinTime ? updated.checkinTime.toISOString().slice(11, 16) : '--:--',
-    checkOut: updated.checkOutTime ? updated.checkOutTime.toISOString().slice(11, 16) : '--:--',
-    workHours: Number(updated.soGioLamViec ?? 0),
-    status: updated.trangThai === 'CONG_LOI' || updated.trangThai === 'SAI_VI_TRI' ? 'error' : updated.isDiMuon ? 'late' : 'on_time',
-    note: updated.ghiChu ?? '',
-  };
+  return mapAttendanceLogForClient(
+    updated,
+    existing.nhanVien?.ten ?? updated.maNV,
+    existing.nhanVien?.phongBan?.tenPB ?? '—',
+  );
 };
 
 export const getCompanyTimesheet = async (params: {

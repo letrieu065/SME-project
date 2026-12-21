@@ -100,8 +100,8 @@ export function AttendanceLogDetailModal({
             <p className="mt-0.5 font-medium text-[#243447]">{log.department}</p>
           </div>
           <div>
-            <p className="text-[12px] text-[#526478]">Ca làm</p>
-            <p className="mt-0.5 font-medium text-[#243447]">{log.shiftCode}</p>
+            <p className="text-[12px] text-[#526478]">Ngày làm việc</p>
+            <p className="mt-0.5 font-medium text-[#243447]">{log.date}</p>
           </div>
           <div>
             <p className="text-[12px] text-[#526478]">Trạng thái hiện tại</p>

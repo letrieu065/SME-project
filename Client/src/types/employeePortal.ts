@@ -1,8 +1,6 @@
 import type {
   AttendanceLogRecord,
-  ShiftAssignmentCell,
   TimesheetDayCell,
-  WeekDayColumn,
 } from './attendance';
 import type { EmployeeRecord } from './employee';
 
@@ -36,12 +34,6 @@ export interface EmployeePortalOverview {
   completedWorkDays: number;
   remainingLeaveDays: number;
   pendingRequestsCount: number;
-}
-
-export interface PersonalScheduleData {
-  weekLabel: string;
-  weekDays: WeekDayColumn[];
-  assignments: Record<string, ShiftAssignmentCell>;
 }
 
 export interface PersonalTimesheetData {

@@ -19,13 +19,6 @@ export interface PendingRequestItem {
   statusLabel: string;
 }
 
-export interface TodayShiftInfo {
-  dateLabel: string;
-  shiftName: string;
-  timeRange: string;
-  employeeCount: number;
-}
-
 export type AttendanceQualityKey = 'on_time' | 'late' | 'unchecked';
 
 export interface AttendanceQualityItem {
@@ -35,18 +28,8 @@ export interface AttendanceQualityItem {
   colorHex: string;
 }
 
-export interface CalendarShiftDetail {
-  dateIso: string;
-  displayDate: string;
-  shiftTime: string;
-  employees: string[];
-}
-
 export interface DashboardOverviewData {
   kpis: DashboardKpiItem[];
   pendingRequests: PendingRequestItem[];
-  todayShift: TodayShiftInfo | null;
   attendanceQuality: AttendanceQualityItem[];
-  calendarSchedules: Record<string, CalendarShiftDetail>;
-  defaultSelectedDateIso: string;
 }

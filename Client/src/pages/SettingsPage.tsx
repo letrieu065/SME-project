@@ -143,28 +143,6 @@ export function SettingsPage({ currentUser }: SettingsPageProps) {
                   setBundle({ ...bundle, attendancePolicy: saved });
                   setToastMessage('Đã lưu quy định chấm công.');
                 }}
-                onSaveShift={async (shift) => {
-                  const shiftTemplates = await settingsService.saveShiftTemplate(shift);
-                  setBundle({
-                    ...bundle,
-                    attendancePolicy: {
-                      ...bundle.attendancePolicy,
-                      shiftTemplates,
-                    },
-                  });
-                  setToastMessage('Đã lưu mẫu ca làm.');
-                }}
-                onDeleteShift={async (id) => {
-                  const shiftTemplates = await settingsService.deleteShiftTemplate(id);
-                  setBundle({
-                    ...bundle,
-                    attendancePolicy: {
-                      ...bundle.attendancePolicy,
-                      shiftTemplates,
-                    },
-                  });
-                  setToastMessage('Đã xóa mẫu ca làm.');
-                }}
               />
             ) : null}
 

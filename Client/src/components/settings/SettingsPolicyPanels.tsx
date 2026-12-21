@@ -1,6 +1,5 @@
-import { ChevronDown, Clock, Loader2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ChevronDown, Clock, Loader2, Search } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { ShiftTemplate } from '../../types/attendance';
 import type {
   ActivityLogRecord,
   AttendancePolicySettings,
@@ -10,33 +9,18 @@ import type {
 import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
 
-/* 5. Quy định chấm công & Mẫu ca làm (350:12572, 351:13058, 351:13152, 351:13578) */
+/* 5. Quy định chấm công theo khung giờ cố định */
 interface AttendancePolicyPanelProps {
   policy: AttendancePolicySettings;
   onSavePolicy: (policy: AttendancePolicySettings) => Promise<void>;
-  onSaveShift: (shift: Omit<ShiftTemplate, 'id'> & { id?: string }) => Promise<void>;
-  onDeleteShift: (id: string) => Promise<void>;
 }
 
 export function AttendancePolicyPanel({
   policy,
   onSavePolicy,
-  onSaveShift,
-  onDeleteShift,
 }: AttendancePolicyPanelProps) {
   const [form, setForm] = useState<AttendancePolicySettings>(policy);
   const [isSaving, setIsSaving] = useState<boolean>(false);
-
-  const [shiftModal, setShiftModal] = useState<{
-    isOpen: boolean;
-    editing: ShiftTemplate | null;
-  }>({ isOpen: false, editing: null });
-  const [shiftCode, setShiftCode] = useState<string>('');
-  const [shiftName, setShiftName] = useState<string>('');
-  const [shiftStart, setShiftStart] = useState<string>('08:00');
-  const [shiftEnd, setShiftEnd] = useState<string>('17:00');
-  const [deleteShiftTarget, setDeleteShiftTarget] =
-    useState<ShiftTemplate | null>(null);
 
   useEffect(() => {
     setForm(policy);
@@ -52,27 +36,6 @@ export function AttendancePolicyPanel({
     }
   };
 
-  const openShiftModal = (shift: ShiftTemplate | null) => {
-    setShiftCode(shift?.code ?? '');
-    setShiftName(shift?.name ?? '');
-    setShiftStart(shift?.startTime ?? '08:00');
-    setShiftEnd(shift?.endTime ?? '17:00');
-    setShiftModal({ isOpen: true, editing: shift });
-  };
-
-  const handleShiftSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!shiftCode.trim() || !shiftName.trim()) return;
-    await onSaveShift({
-      id: shiftModal.editing?.id,
-      code: shiftCode,
-      name: shiftName,
-      startTime: shiftStart,
-      endTime: shiftEnd,
-    });
-    setShiftModal({ isOpen: false, editing: null });
-  };
-
   return (
     <div className="flex flex-col gap-6">
       <form onSubmit={handleSave} className="flex flex-col gap-5">
@@ -82,7 +45,7 @@ export function AttendancePolicyPanel({
               Quy định chấm công
             </h1>
             <p className="mt-1 text-[14px] text-[#526478]">
-              Thiết lập giờ làm chuẩn, giới hạn đi muộn và danh sách mẫu ca làm
+              Thiết lập khung giờ làm việc cố định và quy tắc chấm công
             </p>
           </div>
           <button
@@ -158,149 +121,6 @@ export function AttendancePolicyPanel({
         </div>
       </form>
 
-      {/* Mẫu ca làm */}
-      <div className="rounded-[12px] border border-slate-100 p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-[16px] font-bold text-[#243447]">Mẫu ca làm</h3>
-          <button
-            type="button"
-            onClick={() => openShiftModal(null)}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#dce3ea] px-3.5 text-[13px] font-medium hover:bg-slate-50"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Tạo mẫu ca làm</span>
-          </button>
-        </div>
-
-        <div className="divide-y divide-slate-100">
-          {policy.shiftTemplates.map((shift) => (
-            <div
-              key={shift.id}
-              className="flex items-center justify-between py-3 text-[14px]"
-            >
-              <div>
-                <p className="font-semibold text-[#243447]">
-                  {shift.code} — {shift.name}
-                </p>
-                <p className="text-[13px] text-[#526478]">
-                  {shift.startTime} – {shift.endTime}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openShiftModal(shift)}
-                  aria-label={`Sửa ${shift.name}`}
-                  className="cursor-pointer rounded p-1.5 text-[#526478] hover:bg-slate-100"
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteShiftTarget(shift)}
-                  aria-label={`Xóa ${shift.name}`}
-                  className="cursor-pointer rounded p-1.5 text-[#dc5252] hover:bg-[#dc5252]/10"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <Modal
-        isOpen={shiftModal.isOpen}
-        onClose={() => setShiftModal({ isOpen: false, editing: null })}
-        title={shiftModal.editing ? 'Sửa mẫu ca làm' : 'Tạo mẫu ca làm'}
-        maxWidthClass="max-w-[440px]"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => setShiftModal({ isOpen: false, editing: null })}
-              className="h-9 cursor-pointer rounded-[8px] border border-[#dce3ea] px-4 text-[13px]"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              form="policy-shift-form"
-              className="h-9 cursor-pointer rounded-[8px] bg-[#247b95] px-4 text-[13px] font-semibold text-white"
-            >
-              Lưu
-            </button>
-          </>
-        }
-      >
-        <form id="policy-shift-form" onSubmit={handleShiftSubmit} className="space-y-3 pb-3">
-          <div className="grid grid-cols-2 gap-3">
-            <input
-              type="text"
-              value={shiftCode}
-              onChange={(e) => setShiftCode(e.target.value)}
-              placeholder="Mã ca (HC)"
-              className="h-10 rounded-[8px] border border-[#dce3ea] px-3 text-[14px]"
-            />
-            <input
-              type="text"
-              value={shiftName}
-              onChange={(e) => setShiftName(e.target.value)}
-              placeholder="Tên ca"
-              className="h-10 rounded-[8px] border border-[#dce3ea] px-3 text-[14px]"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <input
-              type="text"
-              value={shiftStart}
-              onChange={(e) => setShiftStart(e.target.value)}
-              placeholder="08:00"
-              className="h-10 rounded-[8px] border border-[#dce3ea] px-3 text-[14px]"
-            />
-            <input
-              type="text"
-              value={shiftEnd}
-              onChange={(e) => setShiftEnd(e.target.value)}
-              placeholder="17:00"
-              className="h-10 rounded-[8px] border border-[#dce3ea] px-3 text-[14px]"
-            />
-          </div>
-        </form>
-      </Modal>
-
-      <Modal
-        isOpen={deleteShiftTarget !== null}
-        onClose={() => setDeleteShiftTarget(null)}
-        title="Xóa mẫu ca làm"
-        maxWidthClass="max-w-[420px]"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => setDeleteShiftTarget(null)}
-              className="h-9 cursor-pointer rounded-[8px] border border-[#dce3ea] px-4 text-[13px]"
-            >
-              Hủy
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                if (!deleteShiftTarget) return;
-                await onDeleteShift(deleteShiftTarget.id);
-                setDeleteShiftTarget(null);
-              }}
-              className="h-9 cursor-pointer rounded-[8px] bg-[#dc5252] px-4 text-[13px] font-semibold text-white"
-            >
-              Xóa
-            </button>
-          </>
-        }
-      >
-        <p className="pb-3 text-[14px]">
-          Xác nhận xóa mẫu ca <span className="font-semibold">{deleteShiftTarget?.name}</span>?
-        </p>
-      </Modal>
     </div>
   );
 }

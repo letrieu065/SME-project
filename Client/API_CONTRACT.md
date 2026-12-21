@@ -73,9 +73,6 @@ Tài liệu mô tả đầy đủ các API Endpoint, Method, Request Payload và
 ### 2.4 Chấm công & Bảng công (HR)
 | Endpoint | Method | Query / Request Payload | Response `data` Type | Service |
 | :--- | :--- | :--- | :--- | :--- |
-| `/attendance/schedules` | `GET` | `?department=&search=` | `{ schedules: EmployeeWeeklySchedule[]; templates: ShiftTemplate[] }` | `attendanceService.getWeeklySchedule` |
-| `/attendance/shift-templates` | `POST` | `{ code, name, startTime, endTime }` | `ShiftTemplate` | `attendanceService.createShiftTemplate` |
-| `/attendance/schedules/assign` | `POST` | `{ employeeId, dayKey, shiftCode }` | `null` | `attendanceService.assignShift` |
 | `/attendance/logs` | `GET` | `?onlyErrors=&search=&department=&status=` | `{ items: AttendanceLogRecord[]; stats: AttendanceLogStats }` | `attendanceService.getAttendanceLogs` |
 | `/attendance/logs/:id` | `PATCH` | `{ checkIn, checkOut, note }` | `AttendanceLogRecord` | `attendanceService.adjustAttendanceLog` |
 | `/attendance/timesheet` | `GET` | `?department=` | `TimesheetData` | `attendanceService.getTimesheet` |
@@ -106,8 +103,6 @@ Tài liệu mô tả đầy đủ các API Endpoint, Method, Request Payload và
 | `/settings/departments/:id` | `DELETE` | — | `DepartmentRecord[]` | `settingsService.deleteDepartment` |
 | `/settings/permissions` | `PUT` | `PermissionFeatureRow[]` | `PermissionFeatureRow[]` | `settingsService.savePermissions` |
 | `/settings/policies/attendance` | `PUT` | `AttendancePolicySettings` | `AttendancePolicySettings` | `settingsService.saveAttendancePolicy` |
-| `/settings/policies/shifts` | `POST` | `{ id?, code, name, startTime, endTime }` | `ShiftTemplate[]` | `settingsService.saveShiftTemplate` |
-| `/settings/policies/shifts/:id` | `DELETE` | — | `ShiftTemplate[]` | `settingsService.deleteShiftTemplate` |
 | `/settings/policies/leave` | `PUT` | `LeavePolicySettings` | `LeavePolicySettings` | `settingsService.saveLeavePolicy` |
 | `/settings/policies/payroll` | `PUT` | `PayrollPolicySettings` | `PayrollPolicySettings` | `settingsService.savePayrollPolicy` |
 
@@ -122,7 +117,6 @@ Toàn bộ API luồng Nhân viên được gọi qua [employeePortalService.ts]
 | Trang chủ nhân viên | `/me/overview` | `GET` | — | `EmployeePortalOverview` | `getOverview` |
 | Chấm công vào ca (GPS) | `/me/attendance/check-in` | `POST` | `GpsCheckPayload` (`{ latitude, longitude, locationLabel }`) | `TodayPersonalShift` | `checkIn` |
 | Chấm công ra ca (GPS) | `/me/attendance/check-out` | `POST` | `GpsCheckPayload` (`{ latitude, longitude, locationLabel }`) | `TodayPersonalShift` | `checkOut` |
-| Lịch làm việc cá nhân | `/me/attendance/schedule` | `GET` | — | `PersonalScheduleData` | `getMySchedule` |
 | Lịch sử chấm công cá nhân | `/me/attendance/logs` | `GET` | — | `AttendanceLogRecord[]` | `getMyAttendanceLogs` |
 | Bảng công cá nhân | `/me/attendance/timesheet` | `GET` | — | `PersonalTimesheetData` | `getMyTimesheet` |
 | Danh sách đơn của tôi | `/me/requests` | `GET` | — | `RequestRecord[]` | `getMyRequests` |

@@ -1,23 +1,17 @@
 import {
   MOCK_ATTENDANCE_LOGS,
-  MOCK_SHIFT_TEMPLATES,
   MOCK_TIMESHEET_DATA,
-  MOCK_WEEKLY_SCHEDULES,
 } from '../data/attendanceMock';
 import type {
   AttendanceLogRecord,
   AttendanceLogStats,
   AttendanceLogStatus,
   EmployeeTimesheetRow,
-  EmployeeWeeklySchedule,
-  ShiftTemplate,
   TimesheetData,
 } from '../types/attendance';
 import type { ApiResponse } from '../types/common';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
 
-let shiftTemplateStore: ShiftTemplate[] = structuredClone(MOCK_SHIFT_TEMPLATES);
-let scheduleStore: EmployeeWeeklySchedule[] = structuredClone(MOCK_WEEKLY_SCHEDULES);
 let logStore: AttendanceLogRecord[] = structuredClone(MOCK_ATTENDANCE_LOGS);
 let timesheetStore: TimesheetData = structuredClone(MOCK_TIMESHEET_DATA);
 
@@ -60,107 +54,6 @@ function calcDurationText(checkIn: string, checkOut: string): {
 }
 
 export const attendanceService = {
-  async getWeeklySchedule(filters: {
-    department: string;
-    search: string;
-  }): Promise<{ schedules: EmployeeWeeklySchedule[]; templates: ShiftTemplate[] }> {
-    if (isMockMode) {
-      const search = filters.search.trim().toLowerCase();
-      const filtered = scheduleStore.filter((row) => {
-        if (filters.department !== 'all' && row.department !== filters.department) {
-          return false;
-        }
-        if (search) {
-          return (
-            row.employeeName.toLowerCase().includes(search) ||
-            row.employeeCode.toLowerCase().includes(search)
-          );
-        }
-        return true;
-      });
-      return mockDelay(
-        { schedules: filtered, templates: shiftTemplateStore },
-        240,
-      );
-    }
-
-    // Backend chưa có bảng ca làm việc / xếp ca trong schema.prisma
-    return { schedules: [], templates: [] };
-  },
-
-  async createShiftTemplate(payload: {
-    code: string;
-    name: string;
-    startTime: string;
-    endTime: string;
-  }): Promise<ShiftTemplate> {
-    if (isMockMode) {
-      const code = payload.code.trim().toUpperCase();
-      if (shiftTemplateStore.some((s) => s.code === code)) {
-        throw new ApiClientError(
-          `Mã ca "${code}" đã tồn tại.`,
-          409,
-          'DUPLICATE_SHIFT_CODE',
-        );
-      }
-      const created: ShiftTemplate = {
-        id: `SHF-${String(shiftTemplateStore.length + 1).padStart(3, '0')}`,
-        code,
-        name: payload.name.trim(),
-        startTime: payload.startTime.trim(),
-        endTime: payload.endTime.trim(),
-      };
-      shiftTemplateStore = [...shiftTemplateStore, created];
-      return mockDelay(created, 260);
-    }
-
-    void payload;
-    throw new ApiClientError(
-      'Chức năng tạo mẫu ca chưa được hỗ trợ trên Backend (thiếu bảng ca làm việc).',
-      501,
-      'NOT_IMPLEMENTED',
-    );
-  },
-
-  async assignShift(
-    employeeId: string,
-    dayKey: string,
-    shiftCode: string | 'remove',
-  ): Promise<void> {
-    if (isMockMode) {
-      const template = shiftTemplateStore.find((t) => t.code === shiftCode);
-      scheduleStore = scheduleStore.map((row) => {
-        if (row.employeeId !== employeeId) return row;
-        return {
-          ...row,
-          cells: {
-            ...row.cells,
-            [dayKey]:
-              shiftCode === 'remove' || !template
-                ? { dayKey, type: 'empty' }
-                : {
-                    dayKey,
-                    type: 'shift',
-                    shiftCode: template.code,
-                    timeRange: `${template.startTime} – ${template.endTime}`,
-                  },
-          },
-        };
-      });
-      await mockDelay(undefined, 220);
-      return;
-    }
-
-    void employeeId;
-    void dayKey;
-    void shiftCode;
-    throw new ApiClientError(
-      'Chức năng gán ca chưa được hỗ trợ trên Backend (thiếu bảng xếp ca).',
-      501,
-      'NOT_IMPLEMENTED',
-    );
-  },
-
   async getAttendanceLogs(filters: {
     onlyErrors: boolean;
     search: string;

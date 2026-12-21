@@ -1,4 +1,3 @@
-import { WEEK_DAYS } from './attendanceMock';
 import { MOCK_EMPLOYEES } from './employeesMock';
 import type { AttendanceLogRecord, TimesheetDayCell } from '../types/attendance';
 import type {
@@ -6,7 +5,6 @@ import type {
   EmployeePortalOverview,
   PersonalEmployeeProfile,
   PersonalPayslipItem,
-  PersonalScheduleData,
   PersonalTimesheetData,
 } from '../types/employeePortal';
 import type { RequestRecord } from '../types/request';
@@ -30,45 +28,6 @@ export const MOCK_EMPLOYEE_OVERVIEW: EmployeePortalOverview = {
   pendingRequestsCount: 2,
 };
 
-export const MOCK_PERSONAL_SCHEDULE: PersonalScheduleData = {
-  weekLabel: 'Tuần 49 · 30/11 – 06/12/2026',
-  weekDays: WEEK_DAYS,
-  assignments: {
-    '2026-11-30': {
-      dayKey: '2026-11-30',
-      type: 'shift',
-      shiftCode: 'HC',
-      timeRange: '08:00 – 17:00',
-    },
-    '2026-12-01': {
-      dayKey: '2026-12-01',
-      type: 'shift',
-      shiftCode: 'HC',
-      timeRange: '08:00 – 17:00',
-    },
-    '2026-12-02': {
-      dayKey: '2026-12-02',
-      type: 'shift',
-      shiftCode: 'HC',
-      timeRange: '08:00 – 17:00',
-    },
-    '2026-12-03': {
-      dayKey: '2026-12-03',
-      type: 'shift',
-      shiftCode: 'HC',
-      timeRange: '08:00 – 17:00',
-    },
-    '2026-12-04': {
-      dayKey: '2026-12-04',
-      type: 'shift',
-      shiftCode: 'HC',
-      timeRange: '08:00 – 17:00',
-    },
-    '2026-12-05': { dayKey: '2026-12-05', type: 'empty' },
-    '2026-12-06': { dayKey: '2026-12-06', type: 'empty' },
-  },
-};
-
 export const MOCK_PERSONAL_ATTENDANCE_LOGS: AttendanceLogRecord[] = [
   {
     id: 'MY-LOG-04',
@@ -77,7 +36,6 @@ export const MOCK_PERSONAL_ATTENDANCE_LOGS: AttendanceLogRecord[] = [
     employeeName: 'User 1',
     department: 'Nhân sự',
     date: '04/12/2026',
-    shiftCode: 'HC',
     checkIn: '08:00',
     checkOut: '17:00',
     workHours: '8h 00',
@@ -91,7 +49,6 @@ export const MOCK_PERSONAL_ATTENDANCE_LOGS: AttendanceLogRecord[] = [
     employeeName: 'User 1',
     department: 'Nhân sự',
     date: '03/12/2026',
-    shiftCode: 'HC',
     checkIn: '08:00',
     checkOut: '17:00',
     workHours: '8h 00',
@@ -105,7 +62,6 @@ export const MOCK_PERSONAL_ATTENDANCE_LOGS: AttendanceLogRecord[] = [
     employeeName: 'User 1',
     department: 'Nhân sự',
     date: '02/12/2026',
-    shiftCode: 'HC',
     checkIn: '08:00',
     checkOut: '17:00',
     workHours: '8h 00',
@@ -119,7 +75,6 @@ export const MOCK_PERSONAL_ATTENDANCE_LOGS: AttendanceLogRecord[] = [
     employeeName: 'User 1',
     department: 'Nhân sự',
     date: '01/12/2026',
-    shiftCode: 'HC',
     checkIn: '08:00',
     checkOut: '17:00',
     workHours: '8h 00',

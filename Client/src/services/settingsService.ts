@@ -1,5 +1,4 @@
 import { MOCK_SETTINGS_BUNDLE } from '../data/settingsMock';
-import type { ShiftTemplate } from '../types/attendance';
 import type { ApiResponse } from '../types/common';
 import type {
   AttendancePolicySettings,
@@ -74,7 +73,6 @@ export const settingsService = {
         lateGraceMinutes: Number(cfg.thoiGianChoPhepTrePhut ?? 15),
         earlyLeaveGraceMinutes: 0,
         requireGpsCheckin: true,
-        shiftTemplates: [],
       },
       leavePolicy: {
         annualLeaveDays: Number(cfg.soNgayPhepNamMacDinh ?? 12),
@@ -255,65 +253,6 @@ export const settingsService = {
       { thoiGianChoPhepTrePhut: policy.lateGraceMinutes },
     );
     return policy;
-  },
-
-  async saveShiftTemplate(
-    template: Omit<ShiftTemplate, 'id'> & { id?: string },
-  ): Promise<ShiftTemplate[]> {
-    if (isMockMode) {
-      const list = settingsStore.attendancePolicy.shiftTemplates;
-      let nextList: ShiftTemplate[];
-      if (template.id) {
-        nextList = list.map((s) =>
-          s.id === template.id ? { ...s, ...template, id: s.id } : s,
-        );
-      } else {
-        const newShift: ShiftTemplate = {
-          id: `SHF-${Date.now()}`,
-          code: template.code.trim().toUpperCase(),
-          name: template.name.trim(),
-          startTime: template.startTime.trim(),
-          endTime: template.endTime.trim(),
-        };
-        nextList = [...list, newShift];
-      }
-      settingsStore = {
-        ...settingsStore,
-        attendancePolicy: {
-          ...settingsStore.attendancePolicy,
-          shiftTemplates: nextList,
-        },
-      };
-      return mockDelay(nextList, 220);
-    }
-    void template;
-    throw new ApiClientError(
-      'Chức năng quản lý ca mẫu chưa được hỗ trợ trên Backend.',
-      501,
-      'NOT_IMPLEMENTED',
-    );
-  },
-
-  async deleteShiftTemplate(id: string): Promise<ShiftTemplate[]> {
-    if (isMockMode) {
-      const nextList = settingsStore.attendancePolicy.shiftTemplates.filter(
-        (s) => s.id !== id,
-      );
-      settingsStore = {
-        ...settingsStore,
-        attendancePolicy: {
-          ...settingsStore.attendancePolicy,
-          shiftTemplates: nextList,
-        },
-      };
-      return mockDelay(nextList, 220);
-    }
-    void id;
-    throw new ApiClientError(
-      'Chức năng xóa ca mẫu chưa được hỗ trợ trên Backend.',
-      501,
-      'NOT_IMPLEMENTED',
-    );
   },
 
   async saveLeavePolicy(policy: LeavePolicySettings): Promise<LeavePolicySettings> {

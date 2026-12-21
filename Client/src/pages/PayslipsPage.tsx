@@ -9,13 +9,14 @@ import { payrollService } from '../services/payrollService';
 import { apiClient, isMockMode } from '../services/apiClient';
 import type { AsyncStatus } from '../types/common';
 import type { PayrollPeriodData } from '../types/payroll';
+import { getCurrentPeriodKey } from '../utils/period';
 
 function formatVnd(amount: number): string {
   return `${amount.toLocaleString('vi-VN')} đ`;
 }
 
 export function PayslipsPage() {
-  const [periodKey, setPeriodKey] = useState<string>('2026-11');
+  const [periodKey, setPeriodKey] = useState<string>(() => getCurrentPeriodKey());
   const [periodData, setPeriodData] = useState<PayrollPeriodData | null>(null);
   const [selectedEmpId, setSelectedEmpId] = useState<string | null>(null);
   const [status, setStatus] = useState<AsyncStatus>('loading');

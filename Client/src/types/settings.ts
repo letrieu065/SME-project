@@ -1,5 +1,4 @@
 import type { AccountRole } from './account';
-import type { ShiftTemplate } from './attendance';
 
 export type SettingsSectionKey =
   | 'account'
@@ -58,7 +57,6 @@ export interface AttendancePolicySettings {
   lateGraceMinutes: number;
   earlyLeaveGraceMinutes: number;
   requireGpsCheckin: boolean;
-  shiftTemplates: ShiftTemplate[];
 }
 
 export interface LeavePolicySettings {

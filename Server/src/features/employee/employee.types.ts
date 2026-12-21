@@ -28,6 +28,21 @@ export interface UpdateMyProfileDto {
   anhDaiDien?: string;
 }
 
+export interface UpdateEmployeeDto {
+  ten?: string;
+  cccd?: string;
+  mail?: string;
+  diaChi?: string;
+  gioiTinh?: Gender;
+  ngaySinh?: string;
+  soDienThoai?: string;
+  ngayVaoLam?: string;
+  chucVu?: string;
+  maPB?: string;
+  vaiTro?: Role;
+  trangThai?: EmployeeStatus;
+}
+
 export interface GetEmployeesQueryDto {
   page?: number;
   limit?: number;
@@ -40,6 +55,7 @@ export interface EmployeeResponse {
   maNV: string;
   ten: string;
   mail: string;
+  cccd?: string;
   soDienThoai: string;
   diaChi: string;
   gioiTinh: Gender;
@@ -49,8 +65,18 @@ export interface EmployeeResponse {
   soNguoiPhuThuoc: number;
   maPB: string;
   tenPB?: string;
+  chucVu?: string;
   trangThai: EmployeeStatus;
   roles: Role[];
+  hopDongs?: Array<{
+    maHopDong: string;
+    loai: string;
+    ngayBatDau: string;
+    ngayKetThuc: string | null;
+    luongCoBan: number;
+    phuCap: number;
+    trangThai: string;
+  }>;
   emailDeliveryStatus?: 'SENT' | 'PENDING_RETRY';
 }
 

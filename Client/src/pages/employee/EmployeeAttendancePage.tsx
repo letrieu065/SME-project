@@ -12,13 +12,12 @@ import type { AsyncStatus } from '../../types/common';
 import type {
   EmployeePortalOverview,
   GpsCheckPayload,
-  PersonalScheduleData,
   PersonalTimesheetData,
   ShiftWorkState,
 } from '../../types/employeePortal';
 
 interface EmployeeAttendancePageProps {
-  view: 'clock' | 'schedule' | 'history' | 'timesheet';
+  view: 'clock' | 'history' | 'timesheet';
 }
 
 function getShiftBadge(state: ShiftWorkState): { label: string; cls: string } {
@@ -34,7 +33,6 @@ function getShiftBadge(state: ShiftWorkState): { label: string; cls: string } {
 
 export function EmployeeAttendancePage({ view }: EmployeeAttendancePageProps) {
   const [overview, setOverview] = useState<EmployeePortalOverview | null>(null);
-  const [schedule, setSchedule] = useState<PersonalScheduleData | null>(null);
   const [logs, setLogs] = useState<AttendanceLogRecord[]>([]);
   const [timesheet, setTimesheet] = useState<PersonalTimesheetData | null>(null);
 
@@ -53,9 +51,6 @@ export function EmployeeAttendancePage({ view }: EmployeeAttendancePageProps) {
       if (view === 'clock') {
         const data = await employeePortalService.getOverview();
         setOverview(data);
-      } else if (view === 'schedule') {
-        const data = await employeePortalService.getMySchedule();
-        setSchedule(data);
       } else if (view === 'history') {
         const data = await employeePortalService.getMyAttendanceLogs();
         setLogs(data);
@@ -216,65 +211,6 @@ export function EmployeeAttendancePage({ view }: EmployeeAttendancePageProps) {
         </>
       ) : null}
 
-      {view === 'schedule' ? (
-        <>
-          <div>
-            <h1 className="text-[28px] font-bold text-[#243447]">Lịch làm việc</h1>
-            <p className="mt-1 text-[14px] text-[#526478]">
-              {schedule?.weekLabel ?? 'Lịch phân ca cá nhân theo tuần'}
-            </p>
-          </div>
-
-          {status === 'loading' ? (
-            <LoadingState variant="page" label="Đang tải lịch làm việc..." />
-          ) : status === 'error' || !schedule ? (
-            <ErrorState
-              title="Không thể tải lịch làm việc"
-              message={errorMessage}
-              onRetry={loadData}
-            />
-          ) : (
-            <div className="rounded-[12px] bg-white p-6 shadow-[0_1px_2px_rgba(36,52,71,0.03)]">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-7">
-                {schedule.weekDays.map((day) => {
-                  const cell = schedule.assignments[day.key];
-                  return (
-                    <div
-                      key={day.key}
-                      className="flex flex-col gap-2 rounded-[10px] border border-slate-100 p-3.5"
-                    >
-                      <p
-                        className={`text-[13px] font-semibold ${
-                          day.key.startsWith('2026-12-06')
-                            ? 'text-[#dc5252]'
-                            : 'text-[#526478]'
-                        }`}
-                      >
-                        {day.label}
-                      </p>
-                      {cell?.type === 'shift' ? (
-                        <div className="rounded-[8px] bg-[#e0f2f7] p-3 text-center">
-                          <p className="text-[14px] font-bold text-[#247b95]">
-                            {cell.shiftCode}
-                          </p>
-                          <p className="mt-0.5 text-[12px] text-[#247b95]">
-                            {cell.timeRange}
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="rounded-[8px] bg-[#f8fafc] p-3 text-center text-[13px] text-[#8590a4]">
-                          Nghỉ cuối tuần
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </>
-      ) : null}
-
       {view === 'history' ? (
         <>
           <div>
@@ -308,7 +244,7 @@ export function EmployeeAttendancePage({ view }: EmployeeAttendancePageProps) {
                   <thead>
                     <tr className="bg-[#f3f6f9] text-[13px] font-semibold text-[#526478]">
                       <th className="rounded-l-md px-4 py-3">Ngày</th>
-                      <th className="px-4 py-3">Ca làm</th>
+                      <th className="px-4 py-3">Khung giờ</th>
                       <th className="px-4 py-3">Giờ vào</th>
                       <th className="px-4 py-3">Giờ ra</th>
                       <th className="px-4 py-3">Giờ công</th>
@@ -319,7 +255,7 @@ export function EmployeeAttendancePage({ view }: EmployeeAttendancePageProps) {
                     {logs.map((log) => (
                       <tr key={log.id} className="h-[52px]">
                         <td className="px-4 font-medium">{log.date}</td>
-                        <td className="px-4">{log.shiftCode}</td>
+                        <td className="px-4">08:00 – 17:00</td>
                         <td className="px-4">{log.checkIn}</td>
                         <td className="px-4">{log.checkOut}</td>
                         <td className="px-4">{log.workHours}</td>

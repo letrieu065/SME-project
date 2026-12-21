@@ -1,10 +1,9 @@
-import { Calendar, CheckCircle2, Clock } from 'lucide-react';
+import { CheckCircle2, Clock } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
-type AttendanceNavKey = 'schedule' | 'logs' | 'timesheet';
+type AttendanceNavKey = 'logs' | 'timesheet';
 
 const NAV_ITEMS: Array<{ key: AttendanceNavKey; label: string; to: string }> = [
-  { key: 'schedule', label: 'Lịch làm việc', to: '/attendance' },
   { key: 'logs', label: 'Dữ liệu chấm công', to: '/attendance/logs' },
   { key: 'timesheet', label: 'Bảng công', to: '/attendance/timesheet' },
 ];
@@ -12,8 +11,6 @@ const NAV_ITEMS: Array<{ key: AttendanceNavKey; label: string; to: string }> = [
 function NavIcon({ itemKey, active }: { itemKey: AttendanceNavKey; active: boolean }) {
   const iconClass = `h-[18px] w-[18px] ${active ? 'text-[#247b95]' : 'text-[#526478]'}`;
   switch (itemKey) {
-    case 'schedule':
-      return <Calendar className={iconClass} strokeWidth={1.9} />;
     case 'logs':
       return <Clock className={iconClass} strokeWidth={1.9} />;
     case 'timesheet':
@@ -29,7 +26,7 @@ export function AttendanceSidebar() {
     if (key === 'timesheet') {
       return location.pathname.startsWith('/attendance/timesheet');
     }
-    return location.pathname === '/attendance';
+    return false;
   };
 
   return (

@@ -24,7 +24,6 @@ import { PayslipsPage } from './pages/PayslipsPage';
 import { RequestsPage } from './pages/RequestsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TimesheetPage } from './pages/TimesheetPage';
-import { WorkSchedulePage } from './pages/WorkSchedulePage';
 import { authService, clearStoredSession, readStoredSession } from './services/authService';
 import {
   getDefaultHomeRoute,
@@ -175,10 +174,7 @@ export function App() {
             <RequestsPage currentUserName={session?.user.fullName ?? 'User 1'} />,
           )}
         />
-        <Route
-          path="/attendance"
-          element={renderProtected(<WorkSchedulePage />, true)}
-        />
+        <Route path="/attendance" element={<Navigate to="/attendance/logs" replace />} />
         <Route
           path="/attendance/logs"
           element={renderProtected(<AttendanceLogsPage />, true)}
@@ -231,10 +227,6 @@ export function App() {
         <Route
           path="/employee/attendance"
           element={renderEmployeeProtected(<EmployeeAttendancePage view="clock" />)}
-        />
-        <Route
-          path="/employee/attendance/schedule"
-          element={renderEmployeeProtected(<EmployeeAttendancePage view="schedule" />)}
         />
         <Route
           path="/employee/attendance/history"

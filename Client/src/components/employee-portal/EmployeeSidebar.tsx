@@ -36,11 +36,6 @@ function getSidebarConfig(pathname: string): {
           icon: (active) => <Clock className={iconCls(active)} strokeWidth={1.9} />,
         },
         {
-          label: 'Lịch làm việc',
-          to: '/employee/attendance/schedule',
-          icon: (active) => <Calendar className={iconCls(active)} strokeWidth={1.9} />,
-        },
-        {
           label: 'Lịch sử chấm công',
           to: '/employee/attendance/history',
           icon: (active) => <History className={iconCls(active)} strokeWidth={1.9} />,
@@ -138,11 +133,6 @@ function getSidebarConfig(pathname: string): {
         label: 'Tổng quan',
         to: '/employee',
         icon: (active) => <FileText className={iconCls(active)} strokeWidth={1.9} />,
-      },
-      {
-        label: 'Lịch làm việc',
-        to: '/employee/attendance/schedule',
-        icon: (active) => <Calendar className={iconCls(active)} strokeWidth={1.9} />,
       },
       {
         label: 'Bảng công cá nhân',

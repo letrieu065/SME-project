@@ -1,0 +1,18 @@
+
+> server@1.0.0 dev
+> tsx watch index.ts
+
+Đã kết nối Database PostgreSQL thành công!
+Server đang chạy tại http://localhost:5000
+22:25:26 [tsx] change in ./src\features\attendance\attendance.service.ts Rerunning...
+Đã kết nối Database PostgreSQL thành công!
+Server đang chạy tại http://localhost:5000
+22:25:37 [tsx] change in ./src\features\attendance\attendance.service.ts Restarting...
+Đã kết nối Database PostgreSQL thành công!
+Server đang chạy tại http://localhost:5000
+22:26:33 [tsx] change in ./src\features\attendance\attendance.service.ts Restarting...
+Đã kết nối Database PostgreSQL thành công!
+Server đang chạy tại http://localhost:5000
+22:26:50 [tsx] change in ./src\features\attendance\attendance.service.ts Restarting...
+Đã kết nối Database PostgreSQL thành công!
+Server đang chạy tại http://localhost:5000

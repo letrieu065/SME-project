@@ -21,6 +21,7 @@ import { DEPARTMENT_OPTIONS } from '../data/employeesMock';
 import { PAYROLL_PERIOD_OPTIONS } from '../data/payrollMock';
 import { payrollService } from '../services/payrollService';
 import type { AsyncStatus } from '../types/common';
+import { getCurrentPeriodKey } from '../utils/period';
 import type {
   PayrollAdjustmentType,
   PayrollDataIssue,
@@ -38,7 +39,7 @@ function formatMillions(amount: number): string {
 }
 
 export function PayrollPage() {
-  const [periodKey, setPeriodKey] = useState<string>('2026-11');
+  const [periodKey, setPeriodKey] = useState<string>(() => getCurrentPeriodKey());
   const [department, setDepartment] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
 

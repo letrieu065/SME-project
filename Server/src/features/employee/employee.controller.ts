@@ -7,7 +7,7 @@
 import { Response, NextFunction } from 'express';
 import { AuthenticatedRequest } from '../../types';
 import * as employeeService from './employee.service';
-import { validateCreateEmployee, validateUpdateMyProfile, validateGetEmployeesQuery } from './employee.validation';
+import { validateCreateEmployee, validateUpdateEmployee, validateUpdateMyProfile, validateGetEmployeesQuery } from './employee.validation';
 import { sendSuccess, sendPaginated } from '../../utils/response.util';
 import { AppError } from '../../utils/app-error.util';
 
@@ -42,8 +42,23 @@ export const createEmployee = async (req: AuthenticatedRequest, res: Response, n
       throw new AppError(400, 'Dữ liệu nhân sự không hợp lệ', validation.errors);
     }
 
-    const newEmployee = await employeeService.createEmployee(validation.sanitizedData);
+    const newEmployee = await employeeService.createEmployee(validation.sanitizedData, req.user!);
     sendSuccess(res, 201, 'Tiếp nhận nhân sự thành công', newEmployee);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateEmployee = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const maNV = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const validation = validateUpdateEmployee(req.body);
+    if (!validation.isValid || !validation.sanitizedData) {
+      throw new AppError(400, 'Dữ liệu cập nhật nhân viên không hợp lệ', validation.errors);
+    }
+
+    const updated = await employeeService.updateEmployee(maNV, validation.sanitizedData, req.user!);
+    sendSuccess(res, 200, 'Cập nhật hồ sơ nhân viên thành công', updated);
   } catch (error) {
     next(error);
   }
