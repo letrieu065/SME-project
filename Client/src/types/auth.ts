@@ -6,6 +6,10 @@ export function hasManagementAccess(role: PortalRole): boolean {
   return role === 'MANAGER' || role === 'HR' || role === 'ADMIN';
 }
 
+export function canSwitchWorkspace(role: PortalRole): boolean {
+  return hasManagementAccess(role) || role === 'ACCOUNTANT';
+}
+
 export function hasHrPortalAccess(role: PortalRole): boolean {
   return role === 'HR' || role === 'ADMIN';
 }
@@ -35,7 +39,9 @@ export function canExportPayroll(role: PortalRole): boolean {
 }
 
 export function getManagementHomeRoute(role: PortalRole): string {
-  return role === 'MANAGER' ? '/manager/approvals' : '/dashboard';
+  if (role === 'MANAGER') return '/manager/approvals';
+  if (role === 'ACCOUNTANT') return '/payroll';
+  return '/dashboard';
 }
 
 export function getDefaultHomeRoute(role: PortalRole): string {

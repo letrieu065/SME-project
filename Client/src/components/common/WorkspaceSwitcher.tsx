@@ -2,8 +2,8 @@ import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  canSwitchWorkspace,
   getManagementHomeRoute,
-  hasManagementAccess,
   type AuthUser,
   type WorkspaceMode,
 } from '../../types/auth';
@@ -42,12 +42,16 @@ export function WorkspaceSwitcher({ user, currentMode }: WorkspaceSwitcherProps)
     };
   }, []);
 
-  if (!user || !hasManagementAccess(user.portalRole)) {
+  if (!user || !canSwitchWorkspace(user.portalRole)) {
     return null;
   }
 
   const triggerLabel =
-    currentMode === 'personal' ? 'Chế độ Cá nhân' : 'Chế độ Quản lý';
+    currentMode === 'personal'
+      ? 'Chế độ Cá nhân'
+      : user.portalRole === 'ACCOUNTANT'
+        ? 'Chế độ Kế toán'
+        : 'Chế độ Quản lý';
 
   const handleSelectMode = (targetMode: WorkspaceMode) => {
     setIsOpen(false);
@@ -128,14 +132,16 @@ export function WorkspaceSwitcher({ user, currentMode }: WorkspaceSwitcherProps)
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[15px] font-semibold text-[#247b95]">
-                  Chế độ Quản lý / HR
+                  {user.portalRole === 'ACCOUNTANT' ? 'Chế độ Kế toán' : 'Chế độ Quản lý / HR'}
                 </span>
                 {currentMode === 'management' ? (
                   <Check className="h-4 w-4 shrink-0 text-[#247b95]" />
                 ) : null}
               </div>
               <p className="mt-1 text-[13px] font-normal text-[#526478]">
-                Theo quyền của tài khoản hiện tại
+                {user.portalRole === 'ACCOUNTANT'
+                  ? 'Chấm công và xử lý tiền lương'
+                  : 'Theo quyền của tài khoản hiện tại'}
               </p>
             </button>
           </div>

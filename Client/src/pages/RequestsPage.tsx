@@ -3,14 +3,12 @@ import {
   ChevronDown,
   Clock,
   FileX2,
-  Plus,
   Search,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { LoadingState } from '../components/common/LoadingState';
-import { CreateRequestModal } from '../components/requests/CreateRequestModal';
 import { RequestDetailPanel } from '../components/requests/RequestDetailPanel';
 import { ReviewRequestModal } from '../components/requests/ReviewRequestModal';
 import {
@@ -20,17 +18,12 @@ import {
 import { requestService } from '../services/requestService';
 import type { AsyncStatus } from '../types/common';
 import type {
-  CreateRequestPayload,
   RequestFilterParams,
   RequestRecord,
   RequestScope,
   RequestStats,
   RequestStatus,
 } from '../types/request';
-
-interface RequestsPageProps {
-  currentUserName: string;
-}
 
 const INITIAL_STATS: RequestStats = {
   pending: 0,
@@ -49,7 +42,7 @@ function getStatusColorClass(status: RequestStatus): string {
   }
 }
 
-export function RequestsPage({ currentUserName }: RequestsPageProps) {
+export function RequestsPage() {
   const [filters, setFilters] = useState<RequestFilterParams>({
     scope: 'all',
     search: '',
@@ -64,7 +57,6 @@ export function RequestsPage({ currentUserName }: RequestsPageProps) {
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string>('');
 
-  const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
   const [reviewModal, setReviewModal] = useState<{
     isOpen: boolean;
     request: RequestRecord | null;
@@ -109,13 +101,6 @@ export function RequestsPage({ currentUserName }: RequestsPageProps) {
     setFilters((prev) => ({ ...prev, scope }));
   };
 
-  const handleCreateRequest = async (payload: CreateRequestPayload) => {
-    const created = await requestService.createRequest(payload, currentUserName);
-    setToastMessage(`Đã gửi yêu cầu ${created.code} (${created.typeLabel}).`);
-    setSelectedId(created.id);
-    await loadRequests(filters);
-  };
-
   const handleReviewConfirm = async (
     requestId: string,
     decision: 'approved' | 'rejected',
@@ -150,14 +135,6 @@ export function RequestsPage({ currentUserName }: RequestsPageProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsCreateOpen(true)}
-          className="inline-flex h-[40px] cursor-pointer items-center gap-2 rounded-[8px] bg-[#247b95] px-4 text-[14px] font-medium text-white transition-colors hover:bg-[#1e687f]"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Tạo yêu cầu</span>
-        </button>
       </div>
 
       {toastMessage ? (
@@ -376,12 +353,6 @@ export function RequestsPage({ currentUserName }: RequestsPageProps) {
       )}
 
       {/* Modals */}
-      <CreateRequestModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onSubmit={handleCreateRequest}
-      />
-
       <ReviewRequestModal
         isOpen={reviewModal.isOpen}
         request={reviewModal.request}

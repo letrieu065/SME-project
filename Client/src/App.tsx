@@ -191,7 +191,7 @@ export function App() {
         <Route
           path="/requests"
           element={renderProtected(
-            <RequestsPage currentUserName={session?.user.fullName ?? 'User 1'} />,
+            <RequestsPage />,
           )}
         />
         <Route path="/attendance" element={<Navigate to="/attendance/logs" replace />} />
