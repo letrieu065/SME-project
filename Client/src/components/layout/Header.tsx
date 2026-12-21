@@ -218,7 +218,7 @@ export function Header({ user, onLogout }: HeaderProps) {
             <CircleUserRound className="h-[38px] w-[38px]" strokeWidth={1.6} />
           </button>
 
-          {/* Notification Dropdown (matches Figma 120:384) */}
+          {/* Danh sách thông báo */}
           {openMenu === 'notifications' ? (
             <div className="absolute top-[64px] right-0 z-40 w-[340px] rounded-[12px] border border-slate-100 bg-white p-5 shadow-xl">
               <div className="flex flex-col gap-4">
@@ -282,7 +282,7 @@ export function Header({ user, onLogout }: HeaderProps) {
             </div>
           ) : null}
 
-          {/* Account Dropdown (matches Figma 120:428) */}
+          {/* Menu tài khoản */}
           {openMenu === 'account' ? (
             <div className="absolute top-[64px] right-0 z-40 w-[340px] rounded-[12px] border border-slate-100 bg-white p-5 shadow-xl">
               <div className="flex flex-col gap-[16px]">

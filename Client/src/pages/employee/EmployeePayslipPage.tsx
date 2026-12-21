@@ -45,7 +45,7 @@ export function EmployeePayslipPage() {
         </p>
       </div>
 
-      {/* Period Bar matching Figma 1:994 */}
+      {/* Bộ chọn kỳ lương */}
       <div className="flex items-center justify-between gap-4">
         <p className="text-[16px] font-bold text-[#243447]">
           {periodKey === '2026-11' ? 'Tháng 11/2026' : 'Tháng 12/2026'}

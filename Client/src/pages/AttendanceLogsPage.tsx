@@ -136,7 +136,7 @@ export function AttendanceLogsPage() {
           </div>
         ) : null}
 
-        {/* 3 Stat Cards matching Figma 285:5799 */}
+        {/* Các thẻ thống kê chấm công */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="flex h-[120px] flex-col justify-between rounded-[12px] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(36,52,71,0.03)]">
             <ClipboardList className="h-[22px] w-[22px] text-[#526478]" strokeWidth={1.8} />

@@ -9,7 +9,7 @@ import type {
 import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
 
-/* 5. Quy định chấm công theo khung giờ cố định */
+/* Chính sách chấm công */
 interface AttendancePolicyPanelProps {
   policy: AttendancePolicySettings;
   onSavePolicy: (policy: AttendancePolicySettings) => Promise<void>;
@@ -125,7 +125,7 @@ export function AttendancePolicyPanel({
   );
 }
 
-/* 6. Quy định nghỉ phép (350:12690, 351:13432) */
+/* Chính sách nghỉ phép */
 interface LeavePolicyPanelProps {
   policy: LeavePolicySettings;
   onSave: (policy: LeavePolicySettings) => Promise<void>;
@@ -242,7 +242,7 @@ export function LeavePolicyPanel({ policy, onSave }: LeavePolicyPanelProps) {
   );
 }
 
-/* 7. Chính sách tiền lương (350:12789, 351:13491) */
+/* Chính sách tiền lương */
 interface PayrollPolicyPanelProps {
   policy: PayrollPolicySettings;
   onSave: (policy: PayrollPolicySettings) => Promise<void>;
@@ -359,7 +359,7 @@ export function PayrollPolicyPanel({ policy, onSave }: PayrollPolicyPanelProps) 
   );
 }
 
-/* 8. Lịch sử hoạt động (350:12916, 351:13228) */
+/* Lịch sử hoạt động */
 interface ActivityLogsPanelProps {
   logs: ActivityLogRecord[];
 }

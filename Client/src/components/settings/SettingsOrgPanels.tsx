@@ -14,7 +14,7 @@ import type {
 import { EmptyState } from '../common/EmptyState';
 import { Modal } from '../common/Modal';
 
-/* 1. Tài khoản của tôi (350:12007, 351:12674) */
+/* Thông tin tài khoản cá nhân */
 interface AccountSettingsPanelProps {
   user: AuthUser;
   onChangePassword: (payload: {
@@ -218,7 +218,7 @@ export function AccountSettingsPanel({
   );
 }
 
-/* 2. Thông tin công ty (350:12114, 351:13306) */
+/* Thông tin công ty */
 interface CompanySettingsPanelProps {
   company: CompanyInfoSettings;
   onSave: (company: CompanyInfoSettings) => Promise<void>;
@@ -366,7 +366,7 @@ export function CompanySettingsPanel({
   );
 }
 
-/* 3. Phòng ban (350:12224, 351:12754..12994, 352:13874) */
+/* Quản lý phòng ban */
 interface DepartmentsSettingsPanelProps {
   departments: DepartmentRecord[];
   onCreate: (payload: {
@@ -754,7 +754,7 @@ export function DepartmentsSettingsPanel({
   );
 }
 
-/* 4. Phân quyền (350:12388) */
+/* Ma trận phân quyền */
 interface PermissionsSettingsPanelProps {
   roles: RoleSummaryItem[];
   permissions: PermissionFeatureRow[];

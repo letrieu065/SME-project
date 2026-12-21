@@ -218,7 +218,7 @@ export function LoginForm({
               </button>
             </div>
 
-            {/* Quick demo fillers (mock mode only) + Forgot password link */}
+            {/* Tài khoản demo chỉ hiển thị ở chế độ mock và liên kết quên mật khẩu */}
             <div className="mt-[18px] flex flex-wrap items-center justify-between gap-2">
               {isMockMode ? (
                 <div className="flex flex-wrap items-center gap-2.5">

@@ -27,6 +27,46 @@ function countUnresolvedErrors(rows: EmployeeTimesheetRow[]): number {
   return count;
 }
 
+function getDayFromDateLabel(date: string): number | null {
+  const normalized = date.trim();
+  const dayMonthYear = normalized.match(/^(\d{1,2})[/-]\d{1,2}[/-]\d{4}$/);
+  const isoDate = normalized.match(/^\d{4}-\d{2}-(\d{2})$/);
+  const day = Number(dayMonthYear?.[1] ?? isoDate?.[1]);
+  return Number.isInteger(day) && day >= 1 && day <= 31 ? day : null;
+}
+
+function parseHoursToMinutes(value: string | undefined): number | null {
+  if (!value || value === '—' || value === 'X') return null;
+  const normalized = value.trim();
+  const hoursMinutes = normalized.match(/^(\d+)h\s*(\d{1,2})?$/i);
+  if (hoursMinutes) {
+    return Number(hoursMinutes[1]) * 60 + Number(hoursMinutes[2] ?? 0);
+  }
+  const decimalHours = Number(normalized);
+  return Number.isFinite(decimalHours) && decimalHours >= 0
+    ? Math.round(decimalHours * 60)
+    : null;
+}
+
+function formatMinutesAsHours(totalMinutes: number): string {
+  const safeMinutes = Math.max(0, Math.round(totalMinutes));
+  const hours = Math.floor(safeMinutes / 60);
+  const minutes = safeMinutes % 60;
+  return minutes === 0 ? `${hours}h` : `${hours}h${String(minutes).padStart(2, '0')}`;
+}
+
+function updateTotalHoursLabel(
+  currentLabel: string,
+  previousCell: { hoursText: string } | undefined,
+  nextCell: { hoursText: string },
+): string {
+  const currentMinutes = parseHoursToMinutes(currentLabel);
+  const previousMinutes = parseHoursToMinutes(previousCell?.hoursText);
+  const nextMinutes = parseHoursToMinutes(nextCell.hoursText);
+  if (currentMinutes === null || nextMinutes === null) return currentLabel;
+  return formatMinutesAsHours(currentMinutes - (previousMinutes ?? 0) + nextMinutes);
+}
+
 function calcDurationText(checkIn: string, checkOut: string): {
   hoursLabel: string;
   shortHours: string;
@@ -114,6 +154,10 @@ export const attendanceService = {
         throw new ApiClientError('Không tìm thấy bản ghi chấm công.', 404, 'NOT_FOUND');
       }
       const { hoursLabel, shortHours, isLate } = calcDurationText(checkIn, checkOut);
+      const day = getDayFromDateLabel(target.date);
+      if (day === null) {
+        throw new ApiClientError('Ngày bản ghi chấm công không hợp lệ.', 422, 'INVALID_ATTENDANCE_DATE');
+      }
       const updated: AttendanceLogRecord = {
         ...target,
         checkIn,
@@ -125,15 +169,15 @@ export const attendanceService = {
       };
       logStore = logStore.map((l) => (l.id === logId ? updated : l));
 
-      // Sync day 4 in timesheet so user can lock timesheet smoothly
       timesheetStore = {
         ...timesheetStore,
         rows: timesheetStore.rows.map((row) => {
           if (row.employeeId !== target.employeeId) return row;
+          const previousCell = row.days[day];
           const nextDays = {
             ...row.days,
-            4: {
-              day: 4,
+            [day]: {
+              day,
               status: isLate ? ('late' as const) : ('full' as const),
               daySymbol: isLate ? 'L' : '1',
               hoursText: shortHours,
@@ -144,8 +188,11 @@ export const attendanceService = {
           return {
             ...row,
             days: nextDays,
-            totalDays: row.totalDays === 3 ? 4 : row.totalDays,
-            totalHoursLabel: row.totalHoursLabel === '24h' ? '32h' : row.totalHoursLabel,
+            totalDays:
+              previousCell?.status === 'error' || previousCell?.status === 'empty'
+                ? row.totalDays + 1
+                : row.totalDays,
+            totalHoursLabel: updateTotalHoursLabel(row.totalHoursLabel, previousCell, nextDays[day]),
           };
         }),
       };
@@ -224,25 +271,23 @@ export const attendanceService = {
               prevStatus === 'error' || prevStatus === 'empty'
                 ? row.totalDays + 1
                 : row.totalDays,
+            totalHoursLabel: updateTotalHoursLabel(row.totalHoursLabel, row.days[day], nextDays[day]),
           };
         }),
       };
       timesheetStore.unresolvedErrorCount = countUnresolvedErrors(timesheetStore.rows);
 
-      // Keep log day 4 synced if adjusted day === 4
-      if (day === 4) {
-        logStore = logStore.map((l) =>
-          l.employeeId === employeeId
-            ? {
-                ...l,
-                checkIn,
-                checkOut,
-                status: isLate ? 'late' : 'on_time',
-                statusLabel: isLate ? 'Đi muộn' : 'Đúng giờ',
-              }
-            : l,
-        );
-      }
+      logStore = logStore.map((l) =>
+        l.employeeId === employeeId && getDayFromDateLabel(l.date) === day
+          ? {
+              ...l,
+              checkIn,
+              checkOut,
+              status: isLate ? 'late' : 'on_time',
+              statusLabel: isLate ? 'Đi muộn' : 'Đúng giờ',
+            }
+          : l,
+      );
 
       return mockDelay(timesheetStore, 260);
     }

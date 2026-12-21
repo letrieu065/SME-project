@@ -235,7 +235,7 @@ export function ContractsPage() {
           </div>
         ) : null}
 
-        {/* 3 Stat Cards matching Figma 222:2211 */}
+        {/* Các thẻ thống kê hợp đồng */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="flex h-[126px] flex-col justify-between rounded-[12px] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(36,52,71,0.03)]">
             <FileCheck2 className="h-[22px] w-[22px] text-[#526478]" strokeWidth={1.8} />

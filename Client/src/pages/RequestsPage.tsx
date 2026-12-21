@@ -170,7 +170,7 @@ export function RequestsPage({ currentUserName }: RequestsPageProps) {
         </div>
       ) : null}
 
-      {/* 3 Colored Stat Cards matching Figma 259:4119 */}
+      {/* Các thẻ thống kê đơn từ */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="flex h-[116px] flex-col justify-between rounded-[12px] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(36,52,71,0.03)]">
           <Clock className="h-[22px] w-[22px] text-[#526478]" strokeWidth={1.8} />
