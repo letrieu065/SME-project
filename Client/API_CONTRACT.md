@@ -1,6 +1,6 @@
 # PTIT HRM PC — Backend API Contract
 
-Tài liệu mô tả đầy đủ các API Endpoint, Method, Request Payload và Response Type cho các phân quyền **HR/Giám đốc (`HR` / `DIRECTOR`)**, **Trưởng phòng (`MANAGER`)** và **Nhân viên (`EMPLOYEE`)** đang được khai báo trong `src/services/` và `src/types/`.
+Tài liệu mô tả đầy đủ các API Endpoint, Method, Request Payload và Response Type cho các phân quyền **HR/Kế toán (`HR` / `ACCOUNTANT`)**, **Quản trị viên (`ADMIN`)**, **Trưởng phòng (`MANAGER`)** và **Nhân viên (`EMPLOYEE`)** đang được khai báo trong `src/services/` và `src/types/`.
 
 - **Base URL:** cấu hình qua biến môi trường `VITE_API_BASE_URL` (mặc định `http://localhost:8080/api/v1`)
 - **Chế độ Mock:** điều khiển qua `VITE_USE_MOCK` (`true` dùng dữ liệu mẫu trong `src/data/`, `false` gọi trực tiếp API thật qua `src/services/apiClient.ts`)
@@ -28,7 +28,7 @@ Tài liệu mô tả đầy đủ các API Endpoint, Method, Request Payload và
 
 | Nhóm | Endpoint | Method | Request Payload | Response `data` Type | Service |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Auth | `/auth/login` | `POST` | `LoginRequest` (`{ identifier, password }`) | `AuthSession` (`{ accessToken, user: AuthUser }` — có `portalRole: 'EMPLOYEE' \| 'MANAGER' \| 'HR' \| 'DIRECTOR'`) | `authService.login` |
+| Auth | `/auth/login` | `POST` | `LoginRequest` (`{ identifier, password }`) | `AuthSession` (`{ accessToken, user: AuthUser }` — có `portalRole: 'EMPLOYEE' \| 'MANAGER' \| 'HR' \| 'ACCOUNTANT' \| 'ADMIN'`) | `authService.login` |
 | Auth | `/auth/logout` | `POST` | `{}` | `null` | `authService.logout` |
 | Auth | `/auth/me` | `GET` | — | `AuthUser` | `authService.getCurrentUser` |
 | Auth | `/auth/forgot-password` | `POST` | `ForgotPasswordRequest` (`{ identifier }`) | `ForgotPasswordResponse` | `authService.requestPasswordReset` |
@@ -79,7 +79,7 @@ Tài liệu mô tả đầy đủ các API Endpoint, Method, Request Payload và
 | `/attendance/timesheet/cell` | `PATCH` | `{ employeeId, day, checkIn, checkOut }` | `TimesheetData` | `attendanceService.adjustTimesheetCell` |
 | `/attendance/timesheet/lock` | `POST` | `{ force?: boolean }` | `TimesheetData` | `attendanceService.lockTimesheet` |
 
-### 2.5 Tiền lương (HR/Kế toán)
+### 2.5 Tiền lương (HR/Kế toán; phát hành chỉ dành cho Kế toán)
 | Endpoint | Method | Query / Request Payload | Response `data` Type | Service |
 | :--- | :--- | :--- | :--- | :--- |
 | `/payroll/periods/:periodKey` | `GET` | `?department=&search=` | `PayrollPeriodData` | `payrollService.getPayrollPeriod` |

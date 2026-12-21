@@ -168,49 +168,14 @@ export const payrollService = {
     };
   },
 
-  async lockPayroll(periodKey: string): Promise<PayrollPeriodData> {
-    if (isMockMode) {
-      const period = payrollStore[periodKey];
-      if (!period) {
-        throw new ApiClientError('Không tìm thấy kỳ lương.', 404);
-      }
-      const meta = mapStatusMeta('locked');
-      const updated: PayrollPeriodData = {
-        ...period,
-        status: 'locked',
-        statusLabel: meta.label,
-        statusNote: meta.note,
-        warningCount: 0,
-        warningMessage: '',
-      };
-      payrollStore[periodKey] = updated;
-      return mockDelay(updated, 300);
-    }
-
-    const { thang, nam, monthLabel } = parsePeriodKey(periodKey);
-    await apiClient.post<ApiResponse<unknown>, { thang: number; nam: number }>(
-      '/payroll/freeze',
-      { thang, nam },
-    );
-    const meta = mapStatusMeta('locked');
-    return {
-      periodKey,
-      monthLabel,
-      year: nam,
-      status: 'locked',
-      statusLabel: meta.label,
-      statusNote: meta.note,
-      warningCount: 0,
-      warningMessage: '',
-      rows: [],
-    };
-  },
-
   async publishPayroll(periodKey: string): Promise<PayrollPeriodData> {
     if (isMockMode) {
       const period = payrollStore[periodKey];
       if (!period) {
         throw new ApiClientError('Không tìm thấy kỳ lương.', 404);
+      }
+      if (period.status !== 'pending_approval' && period.status !== 'locked') {
+        throw new ApiClientError('Chỉ được duyệt bảng lương đang chờ duyệt.', 409, 'INVALID_PAYROLL_STATUS');
       }
       const meta = mapStatusMeta('published');
       const updated: PayrollPeriodData = {

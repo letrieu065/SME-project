@@ -8,6 +8,7 @@ interface TimesheetCellModalProps {
   row: EmployeeTimesheetRow | null;
   cell: TimesheetDayCell | null;
   isLocked: boolean;
+  canAdjust: boolean;
   onClose: () => void;
   onAdjust: (
     employeeId: string,
@@ -23,6 +24,7 @@ export function TimesheetCellModal({
   row,
   cell,
   isLocked,
+  canAdjust,
   onClose,
   onAdjust,
 }: TimesheetCellModalProps) {
@@ -78,7 +80,7 @@ export function TimesheetCellModal({
           >
             Đóng
           </button>
-          {!isLocked ? (
+          {!isLocked && canAdjust ? (
             <button
               type="submit"
               form="timesheet-cell-form"
@@ -117,7 +119,7 @@ export function TimesheetCellModal({
             <Lock className="h-4 w-4 shrink-0" />
             <span>Bảng công tháng đã chốt, không thể chỉnh sửa dữ liệu.</span>
           </div>
-        ) : (
+        ) : canAdjust ? (
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label
@@ -149,6 +151,10 @@ export function TimesheetCellModal({
                 className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] focus:border-[#49a5c1] focus:outline-none"
               />
             </div>
+          </div>
+        ) : (
+          <div className="rounded-[8px] bg-slate-100 px-3.5 py-2.5 text-[13px] text-[#526478]">
+            Tài khoản hiện tại chỉ có quyền xem bảng công.
           </div>
         )}
 

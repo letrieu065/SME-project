@@ -34,7 +34,7 @@ router.post(
 );
 
 router.get('/my', requestController.getMyRequests)
-router.get('/pending', authorize(['MANAGER', 'HR', 'ADMIN', 'DIRECTOR']), requestController.getPendingRequests);
-router.patch('/:id/review', authorize(['MANAGER', 'HR', 'ADMIN', 'DIRECTOR']), requestController.reviewRequest);
+router.get('/pending', authorize(['MANAGER', 'HR', 'ADMIN']), requestController.getPendingRequests);
+router.patch('/:id/review', authorize(['MANAGER', 'HR', 'ADMIN']), requestController.reviewRequest);
 
 export default router;

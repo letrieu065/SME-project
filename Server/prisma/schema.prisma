@@ -24,7 +24,7 @@ enum Role {
   EMPLOYEE
   MANAGER
   HR
-  DIRECTOR
+  ACCOUNTANT
   ADMIN
 
   @@map("role_enum")

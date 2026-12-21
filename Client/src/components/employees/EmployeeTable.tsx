@@ -2,11 +2,13 @@ import { ChevronLeft, ChevronRight, Eye, KeyRound, MoreHorizontal, Pencil } from
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { EmployeeRecord } from '../../types/employee';
+import type { PortalRole } from '../../types/auth';
 import { EmptyState } from '../common/EmptyState';
 
 interface EmployeeTableProps {
   employees: EmployeeRecord[];
   totalCount: number;
+  currentRole: PortalRole;
   onEdit: (employee: EmployeeRecord) => void;
   onResetPassword: (employee: EmployeeRecord) => void;
   onClearFilters?: () => void;
@@ -17,6 +19,7 @@ const PAGE_SIZE = 10;
 export function EmployeeTable({
   employees,
   totalCount,
+  currentRole,
   onEdit,
   onResetPassword,
   onClearFilters,
@@ -95,6 +98,10 @@ export function EmployeeTable({
           <tbody className="divide-y divide-slate-100 text-[14px] text-[#243447]">
             {pageItems.map((emp) => {
               const isMenuOpen = openMenuId === emp.id;
+              const canEdit = currentRole === 'ADMIN' ||
+                !['Nhân sự', 'Kế toán', 'Admin'].includes(emp.role);
+              const canResetPassword = currentRole === 'ADMIN' ||
+                !['Kế toán', 'Admin'].includes(emp.role);
               return (
                 <tr
                   key={emp.id}
@@ -149,28 +156,32 @@ export function EmployeeTable({
                           <Eye className="h-4 w-4 text-[#247b95]" />
                           <span>Xem hồ sơ</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpenMenuId(null);
-                            onEdit(emp);
-                          }}
-                          className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px] text-[#243447] transition-colors hover:bg-[#f5f7fa]"
-                        >
-                          <Pencil className="h-4 w-4 text-[#247b95]" />
-                          <span>Chỉnh sửa</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpenMenuId(null);
-                            onResetPassword(emp);
-                          }}
-                          className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px] text-[#243447] transition-colors hover:bg-[#f5f7fa]"
-                        >
-                          <KeyRound className="h-4 w-4 text-[#247b95]" />
-                          <span>Đặt lại mật khẩu</span>
-                        </button>
+                        {canEdit ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              onEdit(emp);
+                            }}
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px] text-[#243447] transition-colors hover:bg-[#f5f7fa]"
+                          >
+                            <Pencil className="h-4 w-4 text-[#247b95]" />
+                            <span>Chỉnh sửa</span>
+                          </button>
+                        ) : null}
+                        {canResetPassword ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              onResetPassword(emp);
+                            }}
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px] text-[#243447] transition-colors hover:bg-[#f5f7fa]"
+                          >
+                            <KeyRound className="h-4 w-4 text-[#247b95]" />
+                            <span>Đặt lại mật khẩu</span>
+                          </button>
+                        ) : null}
                       </div>
                     ) : null}
                   </td>

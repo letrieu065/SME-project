@@ -533,7 +533,6 @@ export const getPayrollPeriod = async (
   filters?: { search?: string; department?: string }
 ) => {
   const { kiLuong, thang, nam } = normalizeKiLuong(periodKey);
-  const kiCong = await prisma.kiCong.findUnique({ where: { maKiCong: kiLuong } });
   const records = await prisma.luong.findMany({
     where: { kiLuong },
     include: {
@@ -576,23 +575,24 @@ export const getPayrollPeriod = async (
       adjustments: [],
     }));
 
-  const hasPublished = records.some((r) => r.trangThai === 'DA_DUYET' || r.trangThai === 'DA_CHI_TRA');
+  const hasDraft = records.some((r) => r.trangThai === 'NHAP');
+  const hasPublished = records.length > 0 && records.every(
+    (r) => r.trangThai === 'DA_DUYET' || r.trangThai === 'DA_CHI_TRA',
+  );
   const status =
     records.length === 0
       ? 'uncalculated'
+      : hasDraft
+      ? 'pending_approval'
       : hasPublished
       ? 'published'
-      : kiCong && kiCong.trangThai !== 'MO'
-      ? 'locked'
       : 'pending_approval';
 
   const statusLabel =
     status === 'uncalculated'
       ? 'Chưa tính lương'
       : status === 'published'
-      ? 'Đã công bố'
-      : status === 'locked'
-      ? 'Đã khóa công'
+      ? 'Đã duyệt'
       : 'Chờ duyệt';
 
   return {
@@ -614,6 +614,18 @@ export const getPayrollPeriod = async (
 export const publishPayrollPeriod = async (periodKey: string, nguoiDuyetMaNV: string) => {
   const { kiLuong } = normalizeKiLuong(periodKey);
   await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT ma_ki_cong FROM ki_cong WHERE ma_ki_cong = ${kiLuong} FOR UPDATE`;
+    const kiCong = await tx.kiCong.findUnique({
+      where: { maKiCong: kiLuong },
+      select: { trangThai: true },
+    });
+    if (!kiCong) {
+      throw new AppError(404, `Không tìm thấy kỳ công ${kiLuong}`);
+    }
+    if (kiCong.trangThai !== 'DA_KHOA') {
+      throw new AppError(409, `Kỳ công ${kiLuong} chưa được khóa, không thể duyệt bảng lương`);
+    }
+
     await tx.$queryRaw`SELECT ma_nv FROM luong WHERE ki_luong = ${kiLuong} FOR UPDATE`;
     const rows = await tx.luong.findMany({
       where: { kiLuong },

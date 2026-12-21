@@ -10,12 +10,18 @@ import { apiClient, isMockMode } from '../services/apiClient';
 import type { AsyncStatus } from '../types/common';
 import type { PayrollPeriodData } from '../types/payroll';
 import { getCurrentPeriodKey } from '../utils/period';
+import { canExportPayroll, type PortalRole } from '../types/auth';
 
 function formatVnd(amount: number): string {
   return `${amount.toLocaleString('vi-VN')} đ`;
 }
 
-export function PayslipsPage() {
+interface PayslipsPageProps {
+  currentRole?: PortalRole;
+}
+
+export function PayslipsPage({ currentRole = 'HR' }: PayslipsPageProps) {
+  const canExport = canExportPayroll(currentRole);
   const [periodKey, setPeriodKey] = useState<string>(() => getCurrentPeriodKey());
   const [periodData, setPeriodData] = useState<PayrollPeriodData | null>(null);
   const [selectedEmpId, setSelectedEmpId] = useState<string | null>(null);
@@ -173,9 +179,10 @@ export function PayslipsPage() {
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={async () => {
+                    {canExport ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
                         if (isMockMode) {
                           setToastMessage(
                             `Đang chuẩn bị xuất PDF phiếu lương cho ${selectedRow.employeeName}.`,
@@ -193,12 +200,13 @@ export function PayslipsPage() {
                             err instanceof Error ? err.message : 'Không thể xuất PDF phiếu lương.',
                           );
                         }
-                      }}
-                      className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[13px] font-medium text-[#243447] hover:bg-slate-50"
-                    >
-                      <Printer className="h-4 w-4 text-[#526478]" />
-                      <span>Xuất PDF</span>
-                    </button>
+                        }}
+                        className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[13px] font-medium text-[#243447] hover:bg-slate-50"
+                      >
+                        <Printer className="h-4 w-4 text-[#526478]" />
+                        <span>Xuất PDF</span>
+                      </button>
+                    ) : null}
                   </div>
 
                   {/* Info */}

@@ -1,7 +1,7 @@
 import {
   MOCK_AUTH_SESSION,
   MOCK_DEMO_CREDENTIALS,
-  MOCK_DIRECTOR_AUTH_SESSION,
+  MOCK_ACCOUNTANT_AUTH_SESSION,
   MOCK_EMPLOYEE_AUTH_SESSION,
   MOCK_MANAGER_AUTH_SESSION,
 } from '../data/authMock';
@@ -46,7 +46,7 @@ interface ServerLoginResponse {
 function resolvePortalRole(roles: PortalRole[] | undefined): PortalRole {
   if (!Array.isArray(roles) || roles.length === 0) return 'EMPLOYEE';
   if (roles.includes('ADMIN')) return 'ADMIN';
-  if (roles.includes('DIRECTOR')) return 'DIRECTOR';
+  if (roles.includes('ACCOUNTANT')) return 'ACCOUNTANT';
   if (roles.includes('HR')) return 'HR';
   if (roles.includes('MANAGER')) return 'MANAGER';
   return 'EMPLOYEE';
@@ -57,8 +57,8 @@ function getRoleDisplayLabel(role: PortalRole, chucVu?: string): string {
   switch (role) {
     case 'ADMIN':
       return 'Quản trị hệ thống';
-    case 'DIRECTOR':
-      return 'Ban Giám đốc';
+    case 'ACCOUNTANT':
+      return 'Kế toán';
     case 'HR':
       return 'Nhân sự (HR)';
     case 'MANAGER':
@@ -140,8 +140,8 @@ export const authService = {
         normalized === 'manager@ptit.edu.vn' ||
         normalized === '0912345688' ||
         normalized.includes('manager');
-      const isDirectorLogin =
-        normalized === 'director@ptit.edu.vn' || normalized.includes('director');
+      const isAccountantLogin =
+        normalized === 'accountant@ptit.edu.vn' || normalized.includes('accountant');
       const isEmployeeLogin =
         normalized === 'user1@company.com' ||
         normalized === '0900000001' ||
@@ -150,8 +150,8 @@ export const authService = {
 
       const baseSession = isManagerLogin
         ? MOCK_MANAGER_AUTH_SESSION
-        : isDirectorLogin
-          ? MOCK_DIRECTOR_AUTH_SESSION
+        : isAccountantLogin
+          ? MOCK_ACCOUNTANT_AUTH_SESSION
           : isEmployeeLogin
             ? MOCK_EMPLOYEE_AUTH_SESSION
             : MOCK_AUTH_SESSION;

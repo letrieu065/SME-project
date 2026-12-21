@@ -1,6 +1,6 @@
 export type EmployeeStatus = 'active' | 'on_leave' | 'inactive';
 
-export type EmployeeRole = 'Quản lý' | 'Nhân sự' | 'Nhân viên' | 'Giám đốc' | 'Admin';
+export type EmployeeRole = 'Quản lý' | 'Nhân sự' | 'Nhân viên' | 'Kế toán' | 'Admin';
 
 export type EmployeeGender = 'Nam' | 'Nữ' | 'Khác';
 

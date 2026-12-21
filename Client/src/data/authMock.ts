@@ -45,18 +45,18 @@ export const MOCK_MANAGER_AUTH_SESSION: AuthSession = {
   },
 };
 
-export const MOCK_DIRECTOR_AUTH_SESSION: AuthSession = {
-  accessToken: 'mock-jwt-ptit-hrm-director-token',
+export const MOCK_ACCOUNTANT_AUTH_SESSION: AuthSession = {
+  accessToken: 'mock-jwt-ptit-hrm-accountant-token',
   user: {
     id: 'EMP-000',
-    fullName: 'Giám đốc',
-    email: 'director@ptit.edu.vn',
+    fullName: 'Kế toán trưởng',
+    email: 'accountant@ptit.edu.vn',
     phone: '0912345699',
-    roleLabel: 'Giám đốc',
+    roleLabel: 'Kế toán',
     organization: 'PTIT HRM',
-    portalRole: 'DIRECTOR',
+    portalRole: 'ACCOUNTANT',
     employeeCode: 'NV000',
-    department: 'Ban Giám đốc',
+    department: 'Kế toán',
   },
 };
 

@@ -11,7 +11,7 @@ const CCCD_REGEX = /^\d{12}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_REGEX = /^(0|\+84)[35789]\d{8}$/;
 const VALID_GENDERS: Gender[] = ['NAM', 'NU', 'KHAC'];
-const VALID_ROLES: Role[] = ['EMPLOYEE', 'MANAGER', 'HR', 'ADMIN', 'DIRECTOR'];
+const VALID_ROLES: Role[] = ['EMPLOYEE', 'MANAGER', 'HR', 'ADMIN', 'ACCOUNTANT'];
 const VALID_EMPLOYEE_STATUSES: EmployeeStatus[] = ['DANG_LAM_VIEC', 'DA_NGHI_VIEC'];
 
 export const validateCreateEmployee = (data: any): ValidationResult<CreateEmployeeDto> => {

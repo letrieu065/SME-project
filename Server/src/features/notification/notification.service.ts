@@ -42,7 +42,7 @@ const mapEmployeeNotification = (request: NotificationSourceRequest): Notificati
 
 const getVisibleRequests = async (currentUser: JwtUserPayload): Promise<NotificationSourceRequest[]> => {
   const isManagementRole = currentUser.roles.some((role) =>
-    ['MANAGER', 'HR', 'DIRECTOR', 'ADMIN'].includes(role),
+    ['MANAGER', 'HR', 'ADMIN'].includes(role),
   );
 
   if (isManagementRole) {
@@ -114,7 +114,7 @@ export const getNotifications = async (
 ): Promise<NotificationResponse[]> => {
   const requests = await getVisibleRequests(currentUser);
   const isManagementRole = currentUser.roles.some((role) =>
-    ['MANAGER', 'HR', 'DIRECTOR', 'ADMIN'].includes(role),
+    ['MANAGER', 'HR', 'ADMIN'].includes(role),
   );
   return requests.map(isManagementRole ? mapManagerNotification : mapEmployeeNotification);
 };

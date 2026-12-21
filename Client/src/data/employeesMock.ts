@@ -15,7 +15,13 @@ export const JOB_TITLE_OPTIONS: string[] = [
   'Trưởng phòng',
 ];
 
-export const ROLE_OPTIONS: EmployeeRole[] = ['Quản lý', 'Nhân sự', 'Nhân viên'];
+export const ROLE_OPTIONS: EmployeeRole[] = [
+  'Quản lý',
+  'Nhân sự',
+  'Kế toán',
+  'Admin',
+  'Nhân viên',
+];
 
 export const STATUS_OPTIONS: Array<{ value: EmployeeStatus; label: string }> = [
   { value: 'active', label: 'Đang làm việc' },

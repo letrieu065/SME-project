@@ -7,6 +7,7 @@ import { assertPublishablePayrollStatuses, calculatePayrollAmounts, normalizeKiL
 import { validateCreateContract, validateUpdateContract } from '../src/features/contract/contract.validation';
 import { validateUpdateEmployee } from '../src/features/employee/employee.validation';
 import { mapAttendanceLogForClient } from '../src/features/attendance/attendance.service';
+import { canReviewRequest } from '../src/features/request/request.service';
 
 describe('Attendance API contract', () => {
   it('returns the field names and display values expected by the frontend', () => {
@@ -167,5 +168,22 @@ describe('Mục 2 - cập nhật hồ sơ nhân viên', () => {
     assert.ok(invalid.errors.some((error) => error.field === 'mail'));
     assert.ok(invalid.errors.some((error) => error.field === 'cccd'));
     assert.ok(invalid.errors.some((error) => error.field === 'vaiTro'));
+  });
+});
+
+describe('RBAC - phân tuyến duyệt đơn theo vai trò', () => {
+  it('chỉ cho MANAGER duyệt nhân viên cùng phòng', () => {
+    assert.equal(canReviewRequest({ roles: ['MANAGER'], maPB: 'PB-IT' }, { vaiTro: 'EMPLOYEE', maPB: 'PB-IT' }), true);
+    assert.equal(canReviewRequest({ roles: ['MANAGER'], maPB: 'PB-IT' }, { vaiTro: 'EMPLOYEE', maPB: 'PB-HR' }), false);
+    assert.equal(canReviewRequest({ roles: ['MANAGER'], maPB: 'PB-IT' }, { vaiTro: 'MANAGER', maPB: 'PB-IT' }), false);
+  });
+
+  it('cho HR duyệt nhân viên thông thường, ADMIN duyệt MANAGER/HR, ACCOUNTANT không duyệt đơn', () => {
+    assert.equal(canReviewRequest({ roles: ['HR'], maPB: 'PB-HR' }, { vaiTro: 'EMPLOYEE', maPB: 'PB-IT' }), true);
+    assert.equal(canReviewRequest({ roles: ['HR'], maPB: 'PB-HR' }, { vaiTro: 'MANAGER', maPB: 'PB-IT' }), false);
+    assert.equal(canReviewRequest({ roles: ['ADMIN'], maPB: null }, { vaiTro: 'MANAGER', maPB: 'PB-IT' }), true);
+    assert.equal(canReviewRequest({ roles: ['ADMIN'], maPB: null }, { vaiTro: 'HR', maPB: 'PB-HR' }), true);
+    assert.equal(canReviewRequest({ roles: ['ADMIN'], maPB: null }, { vaiTro: 'EMPLOYEE', maPB: 'PB-IT' }), false);
+    assert.equal(canReviewRequest({ roles: ['ACCOUNTANT'], maPB: 'PB-KT' }, { vaiTro: 'EMPLOYEE', maPB: 'PB-IT' }), false);
   });
 });

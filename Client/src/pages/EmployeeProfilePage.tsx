@@ -15,6 +15,7 @@ import type {
   EmployeeRecord,
   UpdateEmployeePayload,
 } from '../types/employee';
+import type { PortalRole } from '../types/auth';
 
 type ProfileTabKey = 'personal' | 'work' | 'leave' | 'contracts';
 
@@ -25,7 +26,11 @@ const PROFILE_TABS: Array<{ key: ProfileTabKey; label: string }> = [
   { key: 'contracts', label: 'Hợp đồng' },
 ];
 
-export function EmployeeProfilePage() {
+interface EmployeeProfilePageProps {
+  currentRole?: PortalRole;
+}
+
+export function EmployeeProfilePage({ currentRole = 'HR' }: EmployeeProfilePageProps) {
   const { employeeId } = useParams<{ employeeId: string }>();
   const navigate = useNavigate();
 
@@ -68,6 +73,9 @@ export function EmployeeProfilePage() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
+  const canEditEmployee = currentRole === 'ADMIN' ||
+    (employee !== null && !['Nhân sự', 'Kế toán', 'Admin'].includes(employee.role));
+
   const handleUpdateProfile = async (
     id: string,
     payload: UpdateEmployeePayload,
@@ -97,7 +105,7 @@ export function EmployeeProfilePage() {
             </h1>
           </div>
 
-          {employee ? (
+          {employee && canEditEmployee ? (
             <button
               type="button"
               onClick={() => setEditSection('all')}
@@ -208,13 +216,13 @@ export function EmployeeProfilePage() {
                     <h3 className="text-[16px] font-semibold text-[#243447]">
                       Thông tin cơ bản
                     </h3>
-                    <button
+                    {canEditEmployee ? <button
                       type="button"
                       onClick={() => setEditSection('basic')}
                       className="h-9 cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[13px] font-medium text-[#243447] transition-colors hover:bg-slate-50"
                     >
                       Sửa
-                    </button>
+                    </button> : null}
                   </div>
                   <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-2">
                     <div className="flex items-center gap-6">
@@ -250,13 +258,13 @@ export function EmployeeProfilePage() {
                     <h3 className="text-[16px] font-semibold text-[#243447]">
                       Thông tin liên hệ
                     </h3>
-                    <button
+                    {canEditEmployee ? <button
                       type="button"
                       onClick={() => setEditSection('contact')}
                       className="h-9 cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[13px] font-medium text-[#243447] transition-colors hover:bg-slate-50"
                     >
                       Sửa
-                    </button>
+                    </button> : null}
                   </div>
                   <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-2">
                     <div className="flex items-center gap-6">
@@ -288,13 +296,13 @@ export function EmployeeProfilePage() {
                     <h3 className="text-[16px] font-semibold text-[#243447]">
                       Giấy tờ cá nhân
                     </h3>
-                    <button
+                    {canEditEmployee ? <button
                       type="button"
                       onClick={() => setEditSection('identity')}
                       className="h-9 cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[13px] font-medium text-[#243447] transition-colors hover:bg-slate-50"
                     >
                       Sửa
-                    </button>
+                    </button> : null}
                   </div>
                   <div className="flex items-center gap-6">
                     <span className="w-32 text-[14px] text-[#526478]">CCCD</span>
@@ -312,13 +320,13 @@ export function EmployeeProfilePage() {
                   <h3 className="text-[16px] font-semibold text-[#243447]">
                     Thông tin công việc
                   </h3>
-                  <button
+                  {canEditEmployee ? <button
                     type="button"
                     onClick={() => setEditSection('work')}
                     className="h-9 cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[13px] font-medium text-[#243447] transition-colors hover:bg-slate-50"
                   >
                     Sửa
-                  </button>
+                  </button> : null}
                 </div>
                 <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-2">
                   <div className="flex items-center gap-6">
@@ -429,6 +437,7 @@ export function EmployeeProfilePage() {
         isOpen={editSection !== null}
         employee={employee}
         section={editSection ?? 'all'}
+        currentRole={currentRole}
         onClose={() => setEditSection(null)}
         onSubmit={handleUpdateProfile}
       />

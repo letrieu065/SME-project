@@ -22,6 +22,12 @@ import { PAYROLL_PERIOD_OPTIONS } from '../data/payrollMock';
 import { payrollService } from '../services/payrollService';
 import type { AsyncStatus } from '../types/common';
 import { getCurrentPeriodKey } from '../utils/period';
+import {
+  canCalculatePayroll,
+  canExportPayroll,
+  canPublishPayroll,
+  type PortalRole,
+} from '../types/auth';
 import type {
   PayrollAdjustmentType,
   PayrollDataIssue,
@@ -38,7 +44,14 @@ function formatMillions(amount: number): string {
   return `${millions.toFixed(2).replace('.', ',')} tr`;
 }
 
-export function PayrollPage() {
+interface PayrollPageProps {
+  currentRole?: PortalRole;
+}
+
+export function PayrollPage({ currentRole }: PayrollPageProps) {
+  const canCalculate = currentRole ? canCalculatePayroll(currentRole) : false;
+  const canExport = currentRole ? canExportPayroll(currentRole) : false;
+  const canPublish = currentRole ? canPublishPayroll(currentRole) : false;
   const [periodKey, setPeriodKey] = useState<string>(() => getCurrentPeriodKey());
   const [department, setDepartment] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
@@ -94,12 +107,9 @@ export function PayrollPage() {
           ? `Đã tính bảng lương ${updated.monthLabel}.`
           : `Đã tính lại bảng lương ${updated.monthLabel}.`,
       );
-    } else if (action === 'lock') {
-      updated = await payrollService.lockPayroll(periodKey);
-      setToastMessage(`Đã duyệt và khóa bảng lương ${updated.monthLabel}.`);
     } else {
       updated = await payrollService.publishPayroll(periodKey);
-      setToastMessage(`Đã phát hành phiếu lương ${updated.monthLabel}.`);
+      setToastMessage(`Đã phát hành bảng lương ${updated.monthLabel}.`);
     }
     setPeriodData(updated);
   };
@@ -181,7 +191,7 @@ export function PayrollPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {periodData?.status === 'pending_approval' ? (
+            {canCalculate && periodData?.status === 'pending_approval' ? (
               <button
                 type="button"
                 onClick={() => setActionModal('recalculate')}
@@ -191,16 +201,18 @@ export function PayrollPage() {
               </button>
             ) : null}
 
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={rows.length === 0}
-              className="h-[40px] cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[14px] font-medium text-[#243447] hover:bg-slate-50 disabled:opacity-50"
-            >
-              Xuất file
-            </button>
+            {canExport ? (
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={rows.length === 0}
+                className="h-[40px] cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[14px] font-medium text-[#243447] hover:bg-slate-50 disabled:opacity-50"
+              >
+                Xuất file
+              </button>
+            ) : null}
 
-            {periodData?.status === 'uncalculated' ? (
+            {canCalculate && periodData?.status === 'uncalculated' ? (
               <button
                 type="button"
                 onClick={() => setActionModal('calculate')}
@@ -211,23 +223,14 @@ export function PayrollPage() {
               </button>
             ) : null}
 
-            {periodData?.status === 'pending_approval' ? (
-              <button
-                type="button"
-                onClick={() => setActionModal('lock')}
-                className="h-[40px] cursor-pointer rounded-[8px] bg-[#247b95] px-4 text-[14px] font-semibold text-white hover:bg-[#1e687f]"
-              >
-                Duyệt &amp; khóa
-              </button>
-            ) : null}
-
-            {periodData?.status === 'locked' ? (
+            {canPublish &&
+            (periodData?.status === 'pending_approval' || periodData?.status === 'locked') ? (
               <button
                 type="button"
                 onClick={() => setActionModal('publish')}
                 className="h-[40px] cursor-pointer rounded-[8px] bg-[#247b95] px-4 text-[14px] font-semibold text-white hover:bg-[#1e687f]"
               >
-                Phát hành phiếu lương
+                Phát hành bảng lương
               </button>
             ) : null}
 
@@ -375,8 +378,8 @@ export function PayrollPage() {
                   ? 'Nhấn "Tính lương" ở góc phải để tổng hợp dữ liệu công và hợp đồng cho kỳ này.'
                   : 'Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc phòng ban.'
               }
-              action={
-                periodData?.status === 'uncalculated' ? (
+                action={
+                canCalculate && periodData?.status === 'uncalculated' ? (
                   <button
                     type="button"
                     onClick={() => setActionModal('calculate')}

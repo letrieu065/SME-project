@@ -17,6 +17,7 @@ async function main() {
   const departments = [
     { maPB: 'PB-BGD', tenPB: 'Ban Giám đốc', moTa: 'Điều hành chiến lược doanh nghiệp' },
     { maPB: 'PB-HR', tenPB: 'Phòng Nhân sự', moTa: 'Quản lý hồ sơ nhân sự, chấm công và tiền lương' },
+    { maPB: 'PB-KT', tenPB: 'Phòng Kế toán', moTa: 'Xử lý chốt công và bảng lương' },
     { maPB: 'PB-IT', tenPB: 'Phòng Kỹ thuật', moTa: 'Phát triển và vận hành hệ thống phần mềm' },
   ];
 
@@ -32,20 +33,20 @@ async function main() {
   const sampleUsers = [
     {
       maNV: 'NV000',
-      ten: 'Nguyễn Văn Giám Đốc',
+      ten: 'Nguyễn Văn Kế Toán',
       cccd: '079080000000',
-      mail: 'director@ptit.edu.vn',
-      vaiTro: Role.DIRECTOR,
+      mail: 'accountant@ptit.edu.vn',
+      vaiTro: Role.ACCOUNTANT,
       diaChi: 'Số 11 Nguyễn Đình Chiểu, Quận 1, TP.HCM',
       gioiTinh: Gender.NAM,
       ngaySinh: new Date('1982-05-15'),
       soDienThoai: '0912345699',
-      chucVu: 'Giám đốc',
+      chucVu: 'Kế toán',
       ngayVaoLam: new Date('2020-01-01'),
       soPhepNamConLai: 12,
       soNguoiPhuThuoc: 2,
       trangThai: EmployeeStatus.DANG_LAM_VIEC,
-      maPB: 'PB-BGD',
+      maPB: 'PB-KT',
       hopDong: {
         maHopDong: 'HD-NV000-2024',
         loai: ContractType.KHONG_XAC_DINH_THOI_HAN,

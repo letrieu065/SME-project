@@ -29,7 +29,7 @@ interface ServerEmployeeResponse {
   tenPB?: string;
   chucVu?: string;
   trangThai: 'DANG_LAM_VIEC' | 'DA_NGHI_VIEC';
-  roles: Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'DIRECTOR' | 'ADMIN'>;
+  roles: Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'ACCOUNTANT' | 'ADMIN'>;
   hopDongs?: Array<{
     maHopDong: string;
     loai: string;
@@ -94,7 +94,7 @@ function mapServerRoleToUiRole(
   roles: ServerEmployeeResponse['roles'],
 ): EmployeeRole {
   if (roles.includes('ADMIN')) return 'Admin';
-  if (roles.includes('DIRECTOR')) return 'Giám đốc';
+  if (roles.includes('ACCOUNTANT')) return 'Kế toán';
   if (roles.includes('HR')) return 'Nhân sự';
   if (roles.includes('MANAGER')) return 'Quản lý';
   return 'Nhân viên';
@@ -102,12 +102,12 @@ function mapServerRoleToUiRole(
 
 function mapUiRoleToServerRoles(
   role: EmployeeRole,
-): Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'DIRECTOR' | 'ADMIN'> {
+): Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'ACCOUNTANT' | 'ADMIN'> {
   switch (role) {
     case 'Admin':
       return ['ADMIN'];
-    case 'Giám đốc':
-      return ['DIRECTOR'];
+    case 'Kế toán':
+      return ['ACCOUNTANT'];
     case 'Nhân sự':
       return ['HR'];
     case 'Quản lý':

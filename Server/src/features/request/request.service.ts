@@ -10,7 +10,7 @@ import path from 'path';
 import prisma from '../../config/prisma';
 import { AppError } from '../../utils/app-error.util';
 import { CreateRequestDto, ReviewRequestDto, RequestResponse } from './request.types';
-import { JwtUserPayload, LeaveShift, UploadedFile } from '../../types';
+import { JwtUserPayload, LeaveShift, Role, UploadedFile } from '../../types';
 
 const generateMaDon = (): string => {
   const timePart = Date.now().toString(36).toUpperCase();
@@ -45,6 +45,21 @@ const calculateLeaveDays = (startDate: Date, endDate: Date, buoiNghi: LeaveShift
     return diffDays * 0.5;
   }
   return diffDays;
+};
+
+export const canReviewRequest = (
+  currentUser: Pick<JwtUserPayload, 'roles' | 'maPB'>,
+  requestOwner: { vaiTro: Role; maPB: string | null },
+): boolean => {
+  if (currentUser.roles.includes('ADMIN')) {
+    return requestOwner.vaiTro === 'MANAGER' || requestOwner.vaiTro === 'HR';
+  }
+  if (currentUser.roles.includes('HR')) {
+    return requestOwner.vaiTro === 'EMPLOYEE';
+  }
+  return currentUser.roles.includes('MANAGER') &&
+    requestOwner.vaiTro === 'EMPLOYEE' &&
+    requestOwner.maPB === currentUser.maPB;
 };
 
 const toRequestResponse = (record: any): RequestResponse => ({
@@ -195,12 +210,11 @@ export const getPendingRequests = async (
   const limit = Math.min(100, Math.max(1, Number(query?.limit) || 50));
   const skip = (page - 1) * limit;
 
-  const isDirectorOrAdmin =
-    currentUser.roles.includes('DIRECTOR') || currentUser.roles.includes('ADMIN');
+  const isAdmin = currentUser.roles.includes('ADMIN');
   const isHr = currentUser.roles.includes('HR');
   const isManager = currentUser.roles.includes('MANAGER');
 
-  if (isDirectorOrAdmin) {
+  if (isAdmin) {
     where.nhanVien = {
       vaiTro: { in: ['MANAGER', 'HR'] },
     };
@@ -265,18 +279,7 @@ export const reviewRequest = async (
       throw new AppError(403, 'Bạn không thể tự phê duyệt đơn của chính mình');
     }
 
-    const isDirectorOrAdmin =
-      currentUser.roles.includes('DIRECTOR') ||
-      currentUser.roles.includes('ADMIN');
-    const isHrForEmployee =
-      currentUser.roles.includes('HR') &&
-      don.nhanVien.vaiTro === 'EMPLOYEE';
-    const isManagerOfDept =
-      currentUser.roles.includes('MANAGER') &&
-      don.nhanVien.maPB === currentUser.maPB &&
-      don.nhanVien.vaiTro === 'EMPLOYEE';
-
-    if (!isDirectorOrAdmin && !isHrForEmployee && !isManagerOfDept) {
+    if (!canReviewRequest(currentUser, don.nhanVien)) {
       throw new AppError(403, 'Bạn không có quyền phê duyệt đơn từ này');
     }
 

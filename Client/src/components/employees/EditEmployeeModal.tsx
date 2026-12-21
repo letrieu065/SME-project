@@ -14,12 +14,14 @@ import type {
   EmployeeStatus,
   UpdateEmployeePayload,
 } from '../../types/employee';
+import type { PortalRole } from '../../types/auth';
 import { Modal } from '../common/Modal';
 
 interface EditEmployeeModalProps {
   isOpen: boolean;
   employee: EmployeeRecord | null;
   section: EmployeeProfileSection;
+  currentRole: PortalRole;
   onClose: () => void;
   onSubmit: (employeeId: string, payload: UpdateEmployeePayload) => Promise<void>;
 }
@@ -54,6 +56,7 @@ export function EditEmployeeModal({
   isOpen,
   employee,
   section,
+  currentRole,
   onClose,
   onSubmit,
 }: EditEmployeeModalProps) {
@@ -98,6 +101,11 @@ export function EditEmployeeModal({
   const showContact = section === 'all' || section === 'contact';
   const showIdentity = section === 'all' || section === 'identity';
   const showWork = section === 'all' || section === 'work';
+  const availableRoles = currentRole === 'ADMIN'
+    ? ROLE_OPTIONS
+    : ROLE_OPTIONS.filter((item) =>
+        item === 'Quản lý' || item === 'Nhân viên' || item === employee.role,
+      );
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -418,7 +426,7 @@ export function EditEmployeeModal({
                     onChange={(e) => setRole(e.target.value as EmployeeRole)}
                     className="h-[42px] w-full cursor-pointer appearance-none rounded-[8px] border border-[#dce3ea] bg-white pr-9 pl-3.5 text-[14px] text-[#243447] focus:border-[#49a5c1] focus:outline-none"
                   >
-                    {ROLE_OPTIONS.map((r) => (
+                    {availableRoles.map((r) => (
                       <option key={r} value={r}>
                         {r}
                       </option>

@@ -159,7 +159,7 @@ export const getEmployeeById = async (
 
 export const createEmployee = async (employeeData: CreateEmployeeDto, currentUser: JwtUserPayload): Promise<EmployeeResponse> => {
   const vaiTro: Role = employeeData.roles?.[0] ?? 'EMPLOYEE';
-  if (!currentUser.roles.includes('ADMIN') && ['ADMIN', 'DIRECTOR', 'HR'].includes(vaiTro)) {
+  if (!currentUser.roles.includes('ADMIN') && ['ADMIN', 'ACCOUNTANT', 'HR'].includes(vaiTro)) {
     throw new AppError(403, 'HR không được tạo tài khoản với vai trò đặc quyền');
   }
   const temporaryPassword = generateTemporaryPassword();
@@ -282,11 +282,11 @@ export const updateEmployee = async (
 
   const isAdmin = currentUser.roles.includes('ADMIN');
   const isHr = currentUser.roles.includes('HR');
-  if (isHr && !isAdmin && ['ADMIN', 'DIRECTOR', 'HR'].includes(employeeData.vaiTro ?? existing.vaiTro)) {
+  if (isHr && !isAdmin && ['ADMIN', 'ACCOUNTANT', 'HR'].includes(employeeData.vaiTro ?? existing.vaiTro)) {
     throw new AppError(403, 'HR không được gán hoặc chỉnh sửa vai trò đặc quyền của tài khoản này');
   }
-  if (isHr && !isAdmin && ['ADMIN', 'DIRECTOR'].includes(existing.vaiTro)) {
-    throw new AppError(403, 'HR không được chỉnh sửa tài khoản ADMIN hoặc DIRECTOR');
+  if (isHr && !isAdmin && ['ADMIN', 'ACCOUNTANT'].includes(existing.vaiTro)) {
+    throw new AppError(403, 'HR không được chỉnh sửa tài khoản ADMIN hoặc ACCOUNTANT');
   }
 
   if (employeeData.maPB !== undefined) {

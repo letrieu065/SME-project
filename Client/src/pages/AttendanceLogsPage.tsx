@@ -21,6 +21,8 @@ import type {
   AttendanceLogStatus,
 } from '../types/attendance';
 import type { AsyncStatus } from '../types/common';
+import type { PortalRole } from '../types/auth';
+import { canAdjustAttendance, canExportAttendance } from '../types/auth';
 
 function getLogStatusClass(status: AttendanceLogStatus): string {
   switch (status) {
@@ -35,7 +37,13 @@ function getLogStatusClass(status: AttendanceLogStatus): string {
   }
 }
 
-export function AttendanceLogsPage() {
+interface AttendanceLogsPageProps {
+  currentRole?: PortalRole;
+}
+
+export function AttendanceLogsPage({ currentRole = 'HR' }: AttendanceLogsPageProps) {
+  const canAdjust = canAdjustAttendance(currentRole);
+  const canExport = canExportAttendance(currentRole);
   const [logs, setLogs] = useState<AttendanceLogRecord[]>([]);
   const [stats, setStats] = useState<AttendanceLogStats>({
     total: 0,
@@ -117,13 +125,15 @@ export function AttendanceLogsPage() {
               Theo dõi lịch sử chấm công của nhân viên
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setToastMessage('Đã xuất dữ liệu chấm công ngày 04/12/2026.')}
-            className="h-[40px] cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[14px] font-medium text-[#243447] hover:bg-slate-50"
-          >
-            Xuất file
-          </button>
+          {canExport ? (
+            <button
+              type="button"
+              onClick={() => setToastMessage('Đã xuất dữ liệu chấm công ngày 04/12/2026.')}
+              className="h-[40px] cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[14px] font-medium text-[#243447] hover:bg-slate-50"
+            >
+              Xuất file
+            </button>
+          ) : null}
         </div>
 
         {toastMessage ? (
@@ -327,6 +337,7 @@ export function AttendanceLogsPage() {
         isOpen={selectedLog !== null}
         log={selectedLog}
         onClose={() => setSelectedLog(null)}
+        canAdjust={canAdjust}
         onAdjust={handleAdjustLog}
       />
     </div>

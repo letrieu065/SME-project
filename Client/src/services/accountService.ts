@@ -16,7 +16,7 @@ interface ServerUserAccountResponse {
   maPB?: string;
   trangThai: 'HOAT_DONG' | 'BI_KHOA';
   soLanDangNhapSai: number;
-  roles?: Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'DIRECTOR' | 'ADMIN'>;
+  roles?: Array<'EMPLOYEE' | 'MANAGER' | 'HR' | 'ACCOUNTANT' | 'ADMIN'>;
 }
 
 let mockAccountStore: AccountRecord[] = structuredClone(MOCK_ACCOUNTS);
@@ -33,10 +33,14 @@ function mapServerUserToAccountRecord(u: ServerUserAccountResponse): AccountReco
   const isLocked = u.trangThai === 'BI_KHOA';
   const status: AccountStatus = isLocked ? 'locked' : 'active';
   let role: AccountRole = 'Nhân viên';
-  if (u.roles?.includes('ADMIN') || u.roles?.includes('HR')) {
+  if (u.roles?.includes('ADMIN')) {
+    role = 'Quản trị viên';
+  } else if (u.roles?.includes('HR')) {
     role = 'Nhân sự';
-  } else if (u.roles?.includes('MANAGER') || u.roles?.includes('DIRECTOR')) {
+  } else if (u.roles?.includes('MANAGER')) {
     role = 'Quản lý';
+  } else if (u.roles?.includes('ACCOUNTANT')) {
+    role = 'Kế toán';
   }
 
   return {

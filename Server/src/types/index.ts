@@ -9,7 +9,7 @@ import { Request } from 'express';
 /**
  * Danh sách vai trò người dùng trong hệ thống RBAC
  */
-export type Role = 'EMPLOYEE' | 'MANAGER' | 'HR' | 'ADMIN' | 'DIRECTOR';
+export type Role = 'EMPLOYEE' | 'MANAGER' | 'HR' | 'ADMIN' | 'ACCOUNTANT';
 
 /**
  * Trạng thái tài khoản người dùng

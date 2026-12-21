@@ -14,10 +14,10 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/payslips/my-payslip', payrollController.getMyPayslip);
-router.get('/periods/:periodKey', authorize(['HR', 'ADMIN', 'DIRECTOR']), payrollController.getPayrollPeriod);
-router.post('/periods/:periodKey/publish', authorize(['HR', 'DIRECTOR']), payrollController.publishPayrollPeriod);
-router.post('/audit-preview', authorize(['HR', 'ADMIN']), payrollController.auditAttendancePreview);
-router.post('/freeze', authorize(['HR']), payrollController.freezeAttendancePeriod);
-router.post('/calculate', authorize(['HR']), payrollController.calculatePayroll);
+router.get('/periods/:periodKey', authorize(['HR', 'ADMIN', 'ACCOUNTANT']), payrollController.getPayrollPeriod);
+router.post('/periods/:periodKey/publish', authorize(['ACCOUNTANT']), payrollController.publishPayrollPeriod);
+router.post('/audit-preview', authorize(['HR', 'ADMIN', 'ACCOUNTANT']), payrollController.auditAttendancePreview);
+router.post('/freeze', authorize(['HR', 'ACCOUNTANT']), payrollController.freezeAttendancePeriod);
+router.post('/calculate', authorize(['HR', 'ACCOUNTANT']), payrollController.calculatePayroll);
 
 export default router;

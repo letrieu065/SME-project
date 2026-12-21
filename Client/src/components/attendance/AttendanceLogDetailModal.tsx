@@ -7,6 +7,7 @@ interface AttendanceLogDetailModalProps {
   isOpen: boolean;
   log: AttendanceLogRecord | null;
   onClose: () => void;
+  canAdjust: boolean;
   onAdjust: (
     logId: string,
     checkIn: string,
@@ -19,6 +20,7 @@ export function AttendanceLogDetailModal({
   isOpen,
   log,
   onClose,
+  canAdjust,
   onAdjust,
 }: AttendanceLogDetailModalProps) {
   const [checkIn, setCheckIn] = useState<string>('');
@@ -77,15 +79,17 @@ export function AttendanceLogDetailModal({
           >
             Đóng
           </button>
-          <button
-            type="submit"
-            form="adjust-log-form"
-            disabled={isSubmitting}
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[8px] bg-[#247b95] px-5 text-[14px] font-semibold text-white hover:bg-[#1e687f] disabled:opacity-70"
-          >
-            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            <span>Xác nhận điều chỉnh</span>
-          </button>
+          {canAdjust ? (
+            <button
+              type="submit"
+              form="adjust-log-form"
+              disabled={isSubmitting}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[8px] bg-[#247b95] px-5 text-[14px] font-semibold text-white hover:bg-[#1e687f] disabled:opacity-70"
+            >
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              <span>Xác nhận điều chỉnh</span>
+            </button>
+          ) : null}
         </>
       }
     >
@@ -128,6 +132,7 @@ export function AttendanceLogDetailModal({
               type="text"
               value={checkIn}
               onChange={(e) => setCheckIn(e.target.value)}
+              readOnly={!canAdjust}
               placeholder="08:00"
               className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] focus:border-[#49a5c1] focus:outline-none"
             />
@@ -144,6 +149,7 @@ export function AttendanceLogDetailModal({
               type="text"
               value={checkOut}
               onChange={(e) => setCheckOut(e.target.value)}
+              readOnly={!canAdjust}
               placeholder="17:00"
               className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] focus:border-[#49a5c1] focus:outline-none"
             />
@@ -162,10 +168,17 @@ export function AttendanceLogDetailModal({
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
+            readOnly={!canAdjust}
             placeholder="Nhập lý do điều chỉnh..."
             className="h-[42px] w-full rounded-[8px] border border-[#dce3ea] px-3.5 text-[14px] text-[#243447] focus:border-[#49a5c1] focus:outline-none"
           />
         </div>
+
+        {!canAdjust ? (
+          <p className="rounded-lg bg-slate-100 px-3.5 py-2.5 text-[13px] text-[#526478]">
+            Tài khoản hiện tại chỉ có quyền xem dữ liệu chấm công.
+          </p>
+        ) : null}
 
         {errorMessage ? (
           <div

@@ -6,17 +6,20 @@ import {
   ROLE_OPTIONS,
 } from '../../data/employeesMock';
 import type { CreateEmployeePayload, EmployeeGender, EmployeeRole } from '../../types/employee';
+import type { PortalRole } from '../../types/auth';
 import { Modal } from '../common/Modal';
 
 interface CreateEmployeeModalProps {
   isOpen: boolean;
   onClose: () => void;
+  currentRole: PortalRole;
   onSubmit: (payload: CreateEmployeePayload) => Promise<void>;
 }
 
 export function CreateEmployeeModal({
   isOpen,
   onClose,
+  currentRole,
   onSubmit,
 }: CreateEmployeeModalProps) {
   const [fullName, setFullName] = useState<string>('');
@@ -35,6 +38,9 @@ export function CreateEmployeeModal({
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const availableRoles = currentRole === 'ADMIN'
+    ? ROLE_OPTIONS
+    : ROLE_OPTIONS.filter((item) => item === 'Quản lý' || item === 'Nhân viên');
 
   useEffect(() => {
     if (isOpen) {
@@ -242,7 +248,7 @@ export function CreateEmployeeModal({
               className="h-[42px] w-full cursor-pointer appearance-none rounded-[8px] border border-[#dce3ea] bg-white pr-9 pl-3.5 text-[14px] text-[#243447] focus:border-[#49a5c1] focus:outline-none"
             >
               <option value="">Chọn vai trò</option>
-              {ROLE_OPTIONS.map((item) => (
+              {availableRoles.map((item) => (
                 <option key={item} value={item}>
                   {item}
                 </option>

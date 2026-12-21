@@ -120,6 +120,11 @@ export function Header({ user, onLogout }: HeaderProps) {
   };
 
   const isSettingsActive = location.pathname.startsWith('/settings');
+  const visibleNavItems = NAV_ITEMS.filter((item) =>
+    user?.portalRole === 'ACCOUNTANT'
+      ? item.key === 'attendance' || item.key === 'payroll'
+      : true,
+  );
 
   return (
     <header className="sticky top-0 z-30 w-full bg-white shadow-[0_1px_0_0_rgba(36,52,71,0.06)]">
@@ -145,7 +150,7 @@ export function Header({ user, onLogout }: HeaderProps) {
           aria-label="Điều hướng chính"
           className="hidden items-center gap-7 md:flex lg:gap-9"
         >
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const active = isNavActive(item.to);
             return (
               <Link
@@ -189,17 +194,19 @@ export function Header({ user, onLogout }: HeaderProps) {
           </button>
 
           {/* Settings */}
-          <Link
-            to="/settings"
-            aria-label="Cài đặt"
-            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-              isSettingsActive
-                ? 'bg-[#e6faff] text-[#247b95]'
-                : 'text-[#49a5c1] hover:bg-[#e6faff]/60'
-            }`}
-          >
-            <Settings className="h-[25px] w-[25px]" strokeWidth={1.9} />
-          </Link>
+          {user?.portalRole !== 'ACCOUNTANT' ? (
+            <Link
+              to="/settings"
+              aria-label="Cài đặt"
+              className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                isSettingsActive
+                  ? 'bg-[#e6faff] text-[#247b95]'
+                  : 'text-[#49a5c1] hover:bg-[#e6faff]/60'
+              }`}
+            >
+              <Settings className="h-[25px] w-[25px]" strokeWidth={1.9} />
+            </Link>
+          ) : null}
 
           {/* Account */}
           <button
@@ -335,7 +342,7 @@ export function Header({ user, onLogout }: HeaderProps) {
         aria-label="Điều hướng di động"
         className="flex items-center gap-5 overflow-x-auto border-t border-slate-100 px-4 py-2.5 md:hidden"
       >
-        {NAV_ITEMS.map((item) => {
+        {visibleNavItems.map((item) => {
           const active = isNavActive(item.to);
           return (
             <Link

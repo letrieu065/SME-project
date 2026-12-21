@@ -97,8 +97,8 @@ export const updateUserStatus = async (
   }
 
   const targetRole = existing.nhanVien.vaiTro;
-  if ((targetRole === 'ADMIN' || targetRole === 'DIRECTOR') && !currentUser?.roles.includes('ADMIN')) {
-    throw new AppError(403, 'Chỉ ADMIN mới có quyền khóa hoặc mở khóa tài khoản ADMIN/DIRECTOR');
+  if ((targetRole === 'ADMIN' || targetRole === 'ACCOUNTANT') && !currentUser?.roles.includes('ADMIN')) {
+    throw new AppError(403, 'Chỉ ADMIN mới có quyền khóa hoặc mở khóa tài khoản ADMIN/ACCOUNTANT');
   }
 
   const updated = await prisma.taiKhoan.update({
@@ -139,8 +139,8 @@ export const resetPasswordByAdmin = async (
   }
 
   const targetRole = existing.nhanVien.vaiTro;
-  if ((targetRole === 'ADMIN' || targetRole === 'DIRECTOR') && !currentUser?.roles.includes('ADMIN')) {
-    throw new AppError(403, 'Chỉ ADMIN mới có quyền đặt lại mật khẩu tài khoản ADMIN/DIRECTOR');
+  if ((targetRole === 'ADMIN' || targetRole === 'ACCOUNTANT') && !currentUser?.roles.includes('ADMIN')) {
+    throw new AppError(403, 'Chỉ ADMIN mới có quyền đặt lại mật khẩu tài khoản ADMIN/ACCOUNTANT');
   }
 
   const defaultPassword = existing.nhanVien.cccd;

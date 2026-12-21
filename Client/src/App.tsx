@@ -30,6 +30,7 @@ import {
   hasHrPortalAccess,
   hasManagementAccess,
   type AuthSession,
+  type PortalRole,
 } from './types/auth';
 
 export function App() {
@@ -96,11 +97,18 @@ export function App() {
     return getDefaultHomeRoute(current.user.portalRole);
   };
 
-  const renderProtected = (element: ReactNode, fullBleed = false) => {
+  const renderProtected = (
+    element: ReactNode,
+    fullBleed = false,
+    allowedRoles?: PortalRole[],
+  ) => {
     if (!session) {
       return <Navigate to="/login" replace />;
     }
-    if (!hasHrPortalAccess(session.user.portalRole)) {
+    const canAccess = allowedRoles
+      ? allowedRoles.includes(session.user.portalRole)
+      : hasHrPortalAccess(session.user.portalRole);
+    if (!canAccess) {
       return <Navigate to={getDefaultHomeRoute(session.user.portalRole)} replace />;
     }
     return (
@@ -151,7 +159,13 @@ export function App() {
 
         {/* HR / Admin Portal Routes (preserved 100%) */}
         <Route path="/dashboard" element={renderProtected(<DashboardPage />)} />
-        <Route path="/employees" element={renderProtected(<EmployeesPage />, true)} />
+        <Route
+          path="/employees"
+          element={renderProtected(
+            <EmployeesPage currentRole={session?.user.portalRole} />,
+            true,
+          )}
+        />
         <Route
           path="/employees/contracts"
           element={renderProtected(<ContractsPage />, true)}
@@ -159,14 +173,20 @@ export function App() {
         <Route
           path="/employees/accounts"
           element={
-            session?.user.portalRole === 'DIRECTOR'
-              ? <Navigate to="/dashboard" replace />
-              : renderProtected(<AccountsPage />, true)
+            session?.user.portalRole === 'ACCOUNTANT'
+              ? <Navigate to="/payroll" replace />
+              : renderProtected(
+                  <AccountsPage currentRole={session?.user.portalRole} />,
+                  true,
+                )
           }
         />
         <Route
           path="/employees/:employeeId"
-          element={renderProtected(<EmployeeProfilePage />, true)}
+          element={renderProtected(
+            <EmployeeProfilePage currentRole={session?.user.portalRole} />,
+            true,
+          )}
         />
         <Route
           path="/requests"
@@ -177,31 +197,50 @@ export function App() {
         <Route path="/attendance" element={<Navigate to="/attendance/logs" replace />} />
         <Route
           path="/attendance/logs"
-          element={renderProtected(<AttendanceLogsPage />, true)}
+          element={renderProtected(
+            <AttendanceLogsPage currentRole={session?.user.portalRole} />,
+            true,
+            ['HR', 'ADMIN', 'ACCOUNTANT'],
+          )}
         />
         <Route
           path="/attendance/timesheet"
-          element={renderProtected(<TimesheetPage />, true)}
+          element={renderProtected(
+            <TimesheetPage currentRole={session?.user.portalRole} />,
+            true,
+            ['HR', 'ADMIN', 'ACCOUNTANT'],
+          )}
         />
-        <Route path="/payroll" element={renderProtected(<PayrollPage />, true)} />
+        <Route
+          path="/payroll"
+          element={renderProtected(
+            <PayrollPage currentRole={session?.user.portalRole} />,
+            true,
+            ['HR', 'ADMIN', 'ACCOUNTANT'],
+          )}
+        />
         <Route
           path="/payroll/history"
-          element={renderProtected(<PayrollHistoryPage />, true)}
+          element={renderProtected(<PayrollHistoryPage />, true, ['HR', 'ADMIN', 'ACCOUNTANT'])}
         />
         <Route
           path="/payroll/payslips"
-          element={renderProtected(<PayslipsPage />, true)}
+          element={renderProtected(
+            <PayslipsPage currentRole={session?.user.portalRole} />,
+            true,
+            ['HR', 'ADMIN', 'ACCOUNTANT'],
+          )}
         />
         <Route
           path="/settings"
           element={
-            session?.user.portalRole === 'DIRECTOR'
-              ? <Navigate to="/dashboard" replace />
+            session?.user.portalRole === 'ACCOUNTANT'
+              ? <Navigate to="/payroll" replace />
               : renderProtected(session ? <SettingsPage currentUser={session.user} /> : null)
           }
         />
 
-        {/* Manager Portal Routes (MANAGER / HR / DIRECTOR) */}
+        {/* Manager Portal Routes (MANAGER / HR / ADMIN) */}
         <Route
           path="/manager"
           element={<Navigate to="/manager/approvals" replace />}
@@ -219,7 +258,7 @@ export function App() {
           )}
         />
 
-        {/* Employee Portal Routes (accessible to EMPLOYEE, MANAGER, HR, DIRECTOR) */}
+        {/* Employee Portal Routes (accessible to all authenticated users) */}
         <Route
           path="/employee"
           element={renderEmployeeProtected(<EmployeeHomePage />)}

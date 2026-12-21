@@ -37,6 +37,7 @@ import type {
   AccountStatus,
 } from '../types/account';
 import type { AsyncStatus } from '../types/common';
+import type { PortalRole } from '../types/auth';
 
 const INITIAL_FILTERS: AccountFilterParams = {
   search: '',
@@ -52,7 +53,11 @@ const INITIAL_STATS: AccountStats = {
 
 const PAGE_SIZE = 10;
 
-export function AccountsPage() {
+interface AccountsPageProps {
+  currentRole?: PortalRole;
+}
+
+export function AccountsPage({ currentRole = 'HR' }: AccountsPageProps) {
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
   const [stats, setStats] = useState<AccountStats>(INITIAL_STATS);
   const [filters, setFilters] = useState<AccountFilterParams>(INITIAL_FILTERS);
@@ -320,6 +325,10 @@ export function AccountsPage() {
                 <tbody className="divide-y divide-slate-100 text-[14px] text-[#243447]">
                   {pageItems.map((acc) => {
                     const isMenuOpen = openMenuId === acc.id;
+                    const canChangeRole = currentRole === 'ADMIN' && isMockMode;
+                    const canManageProtectedAccount =
+                      currentRole === 'ADMIN' ||
+                      !['Kế toán', 'Quản trị viên'].includes(acc.role);
                     return (
                       <tr
                         key={acc.id}
@@ -372,7 +381,7 @@ export function AccountsPage() {
                                 <Eye className="h-4 w-4 text-[#247b95]" />
                                 <span>Xem chi tiết</span>
                               </button>
-                              {isMockMode ? (
+                              {canChangeRole ? (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -385,41 +394,45 @@ export function AccountsPage() {
                                   <span>Thay đổi vai trò</span>
                                 </button>
                               ) : null}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  setResetTarget(acc);
-                                }}
-                                className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px] text-[#243447] hover:bg-[#f5f7fa]"
-                              >
-                                <KeyRound className="h-4 w-4 text-[#247b95]" />
-                                <span>Đặt lại mật khẩu</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  setLockTarget(acc);
-                                }}
-                                className={`flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px] ${
-                                  acc.status === 'active'
-                                    ? 'text-[#dc5252] hover:bg-[#dc5252]/5'
-                                    : 'text-[#247b95] hover:bg-[#f5f7fa]'
-                                }`}
-                              >
-                                {acc.status === 'active' ? (
-                                  <>
-                                    <Lock className="h-4 w-4" />
-                                    <span>Khóa tài khoản</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Unlock className="h-4 w-4" />
-                                    <span>Mở khóa tài khoản</span>
-                                  </>
-                                )}
-                              </button>
+                              {canManageProtectedAccount ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      setResetTarget(acc);
+                                    }}
+                                    className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px] text-[#243447] hover:bg-[#f5f7fa]"
+                                  >
+                                    <KeyRound className="h-4 w-4 text-[#247b95]" />
+                                    <span>Đặt lại mật khẩu</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      setLockTarget(acc);
+                                    }}
+                                    className={`flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px] ${
+                                      acc.status === 'active'
+                                        ? 'text-[#dc5252] hover:bg-[#dc5252]/5'
+                                        : 'text-[#247b95] hover:bg-[#f5f7fa]'
+                                    }`}
+                                  >
+                                    {acc.status === 'active' ? (
+                                      <>
+                                        <Lock className="h-4 w-4" />
+                                        <span>Khóa tài khoản</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Unlock className="h-4 w-4" />
+                                        <span>Mở khóa tài khoản</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </>
+                              ) : null}
                             </div>
                           ) : null}
                         </td>

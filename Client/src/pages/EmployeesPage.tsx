@@ -11,6 +11,7 @@ import { HrSidebar } from '../components/employees/HrSidebar';
 import { ResetPasswordModal } from '../components/employees/ResetPasswordModal';
 import { employeeService } from '../services/employeeService';
 import type { AsyncStatus } from '../types/common';
+import type { PortalRole } from '../types/auth';
 import type {
   CreateEmployeePayload,
   EmployeeFilterParams,
@@ -34,7 +35,11 @@ const INITIAL_STATS: EmployeeStats = {
   inactive: 0,
 };
 
-export function EmployeesPage() {
+interface EmployeesPageProps {
+  currentRole?: PortalRole;
+}
+
+export function EmployeesPage({ currentRole = 'HR' }: EmployeesPageProps) {
   const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
   const [stats, setStats] = useState<EmployeeStats>(INITIAL_STATS);
   const [filters, setFilters] = useState<EmployeeFilterParams>(INITIAL_FILTERS);
@@ -216,6 +221,7 @@ export function EmployeesPage() {
           <EmployeeTable
             employees={employees}
             totalCount={stats.total}
+            currentRole={currentRole}
             onEdit={(emp) => setEditingEmployee(emp)}
             onResetPassword={(emp) => setResetTarget(emp)}
             onClearFilters={() => setFilters(INITIAL_FILTERS)}
@@ -227,6 +233,7 @@ export function EmployeesPage() {
       <CreateEmployeeModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
+        currentRole={currentRole}
         onSubmit={handleCreateEmployee}
       />
 
@@ -234,6 +241,7 @@ export function EmployeesPage() {
         isOpen={editingEmployee !== null}
         employee={editingEmployee}
         section="all"
+        currentRole={currentRole}
         onClose={() => setEditingEmployee(null)}
         onSubmit={handleEditEmployee}
       />

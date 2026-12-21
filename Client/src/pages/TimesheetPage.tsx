@@ -22,6 +22,8 @@ import type {
   TimesheetDayCell,
 } from '../types/attendance';
 import type { AsyncStatus } from '../types/common';
+import type { PortalRole } from '../types/auth';
+import { canAdjustAttendance, canExportAttendance, canFreezeAttendance } from '../types/auth';
 
 const DAYS_IN_MONTH = Array.from({ length: 31 }, (_, idx) => idx + 1);
 
@@ -40,7 +42,14 @@ function getCellBadgeClasses(status: TimesheetCellStatus): string {
   }
 }
 
-export function TimesheetPage() {
+interface TimesheetPageProps {
+  currentRole?: PortalRole;
+}
+
+export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
+  const canAdjust = canAdjustAttendance(currentRole);
+  const canExport = canExportAttendance(currentRole);
+  const canFreeze = canFreezeAttendance(currentRole);
   const navigate = useNavigate();
   const [isCreatingPeriod, setIsCreatingPeriod] = useState(false);
 
@@ -158,34 +167,38 @@ export function TimesheetPage() {
               {isCreatingPeriod ? 'Đang khởi tạo...' : 'Khởi tạo kỳ công'}
             </button>
 
-            <button
-              type="button"
-              onClick={async () => {
-                const now = new Date();
-                const thang = now.getMonth() + 1;
-                const nam = now.getFullYear();
-                try {
-                  await attendanceService.exportTimesheetExcel(thang, nam);
-                  setToastMessage(`Đã xuất bảng công tháng ${thang}/${nam}.`);
-                } catch (err) {
-                  setToastMessage(
-                    err instanceof Error ? err.message : 'Không thể xuất file Excel bảng công.',
-                  );
-                }
-              }}
-              className="h-[40px] cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[14px] font-medium text-[#243447] hover:bg-slate-50"
-            >
-              Xuất file
-            </button>
+            {canExport ? (
+              <button
+                type="button"
+                onClick={async () => {
+                  const now = new Date();
+                  const thang = now.getMonth() + 1;
+                  const nam = now.getFullYear();
+                  try {
+                    await attendanceService.exportTimesheetExcel(thang, nam);
+                    setToastMessage(`Đã xuất bảng công tháng ${thang}/${nam}.`);
+                  } catch (err) {
+                    setToastMessage(
+                      err instanceof Error ? err.message : 'Không thể xuất file Excel bảng công.',
+                    );
+                  }
+                }}
+                className="h-[40px] cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-4 text-[14px] font-medium text-[#243447] hover:bg-slate-50"
+              >
+                Xuất file
+              </button>
+            ) : null}
 
-            <button
-              type="button"
-              disabled={!data || data.isLocked}
-              onClick={() => setIsLockModalOpen(true)}
-              className="h-[40px] cursor-pointer rounded-[8px] bg-[#247b95] px-4 text-[14px] font-medium text-white hover:bg-[#1e687f] disabled:cursor-not-allowed disabled:bg-[#aab8c6]"
-            >
-              {data?.isLocked ? 'Kỳ công đã đóng băng' : 'Đóng băng kỳ công'}
-            </button>
+            {canFreeze ? (
+              <button
+                type="button"
+                disabled={!data || data.isLocked}
+                onClick={() => setIsLockModalOpen(true)}
+                className="h-[40px] cursor-pointer rounded-[8px] bg-[#247b95] px-4 text-[14px] font-medium text-white hover:bg-[#1e687f] disabled:cursor-not-allowed disabled:bg-[#aab8c6]"
+              >
+                {data?.isLocked ? 'Kỳ công đã đóng băng' : 'Đóng băng kỳ công'}
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -394,6 +407,7 @@ export function TimesheetPage() {
         row={cellModal.row}
         cell={cellModal.cell}
         isLocked={data?.isLocked ?? false}
+        canAdjust={canAdjust}
         onClose={() => setCellModal({ isOpen: false, row: null, cell: null })}
         onAdjust={handleAdjustCell}
       />

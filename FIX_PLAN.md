@@ -81,7 +81,7 @@
 
 - [x] **2.6. Siết phân quyền quản lý tài khoản và ẩn mật khẩu mặc định**
   - **Files:** `Server/src/features/user/user.routes.ts` (L15-19), `Server/src/features/user/user.service.ts` (L70-134)
-  - **Mô tả:** Chỉ cho `ADMIN` khóa/reset tài khoản `ADMIN`/`DIRECTOR`; chặn tự khóa chính mình (`req.user.sub === userId`); không trả plaintext `defaultPassword` trong HTTP response của `resetPasswordByAdmin`.
+  - **Mô tả:** Chỉ cho `ADMIN` khóa/reset tài khoản `ADMIN`/`ACCOUNTANT`; chặn tự khóa chính mình (`req.user.sub === userId`); không trả plaintext `defaultPassword` trong HTTP response của `resetPasswordByAdmin`.
   - **Verification:** `HR` gọi khóa/reset `ADMIN` hoặc user tự khóa mình trả về `403`/`400`; response reset mật khẩu không chứa mật khẩu plaintext.
 
 ### 2C. Nghiệp vụ Chấm công, Đơn từ, Hợp đồng, Nhân sự, Phòng ban, Lương & Cấu hình
@@ -98,7 +98,7 @@
 - [x] **2.9. Khắc phục validation ngày, `checkPeriodNotFrozen`, và phân quyền duyệt đơn**
   - **Files:** `Server/src/features/request/request.routes.ts` (L21-24), `Server/src/features/request/request.validation.ts` (L38-54), `Server/src/features/request/request.service.ts` (L19, L62, L74-80, L109-155, L190-201)
   - **Mô tả:** Guard `req.body` trong `checkPeriodNotFrozen` và kiểm tra mọi `KiCong` giao với `[ngayBatDau, ngayKetThuc]`; ép regex `YYYY-MM-DD` và neo `+07:00` khi tính `diffHours`; validate `query.loai`, thêm phân trang cho `getPendingRequests`, và giới hạn `HR` chỉ duyệt đơn của `EMPLOYEE`.
-  - **Verification:** Body rỗng hoặc ngày sai định dạng trả `400`; đơn nhiều ngày vắt qua tháng đã khóa bị chặn; `HR` không thể duyệt đơn của `MANAGER`/`DIRECTOR`/`ADMIN`.
+  - **Verification:** Body rỗng hoặc ngày sai định dạng trả `400`; đơn nhiều ngày vắt qua tháng đã khóa bị chặn; `HR` chỉ duyệt đơn của `EMPLOYEE`, còn `ACCOUNTANT` không thể duyệt đơn.
 
 - [x] **2.10. Chốt kỳ công (`freezeAttendancePeriod`) an toàn trong `$transaction`**
   - **Files:** `Server/src/features/payroll/payroll.service.ts` (L148-192)

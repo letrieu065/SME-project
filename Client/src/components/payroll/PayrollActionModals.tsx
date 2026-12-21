@@ -1,4 +1,4 @@
-import { AlertTriangle, Calculator, Loader2, Lock, Send } from 'lucide-react';
+import { AlertTriangle, Calculator, CheckCircle2, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import type { PayrollDataIssue } from '../../types/payroll';
 import { Modal } from '../common/Modal';
@@ -6,7 +6,6 @@ import { Modal } from '../common/Modal';
 export type PayrollActionType =
   | 'calculate'
   | 'recalculate'
-  | 'lock'
   | 'publish'
   | 'dataCheck'
   | null;
@@ -106,17 +105,11 @@ export function PayrollActionModal({
       buttonLabel: 'Tính lại',
       icon: <Calculator className="mt-0.5 h-5 w-5 shrink-0 text-[#247b95]" />,
     },
-    lock: {
-      title: 'Duyệt và khóa bảng lương',
-      message: `Sau khi khóa bảng lương ${monthLabel}, các khoản thu nhập và phát sinh sẽ không thể chỉnh sửa.`,
-      buttonLabel: 'Duyệt & khóa',
-      icon: <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[#247b95]" />,
-    },
     publish: {
-      title: 'Phát hành phiếu lương',
-      message: `Phiếu lương ${monthLabel} sẽ được gửi và hiển thị cho toàn bộ nhân viên trong hệ thống.`,
-      buttonLabel: 'Phát hành phiếu lương',
-      icon: <Send className="mt-0.5 h-5 w-5 shrink-0 text-[#247b95]" />,
+      title: 'Phát hành bảng lương',
+      message: `Bảng lương ${monthLabel} sẽ chuyển từ trạng thái NHAP sang DA_DUYET. Sau khi phát hành, dữ liệu không thể tính lại hoặc chỉnh sửa.`,
+      buttonLabel: 'Phát hành bảng lương',
+      icon: <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#247b95]" />,
     },
   };
 
