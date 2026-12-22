@@ -267,7 +267,7 @@ export function ManagerApprovalsPage({ user }: ManagerApprovalsPageProps) {
           </section>
 
           {/* Right Panel: Selected Request Details */}
-          <section className="flex min-h-[560px] flex-col justify-between rounded-[12px] border border-[#e0e6ed] bg-white p-6">
+          <section className="flex min-h-[560px] flex-col rounded-[12px] border border-[#e0e6ed] bg-white p-6">
             {selectedRequest ? (
               <>
                 <div>
@@ -330,6 +330,9 @@ export function ManagerApprovalsPage({ user }: ManagerApprovalsPageProps) {
                 {/* Action Area */}
                 {selectedRequest.status === 'pending' ? (
                   <div className="mt-8 border-t border-slate-100 pt-5">
+                    <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.04em] text-[#526478]">
+                      Xử lý yêu cầu đang chọn
+                    </p>
                     {isRejecting ? (
                       <div className="space-y-3">
                         <label

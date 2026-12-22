@@ -1,12 +1,13 @@
 import { AlertCircle, ChevronDown, Loader2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
-  DEPARTMENT_OPTIONS,
   JOB_TITLE_OPTIONS,
   ROLE_OPTIONS,
 } from '../../data/employeesMock';
 import type { CreateEmployeePayload, EmployeeGender, EmployeeRole } from '../../types/employee';
 import type { PortalRole } from '../../types/auth';
+import type { DepartmentRecord } from '../../types/settings';
+import { settingsService } from '../../services/settingsService';
 import { Modal } from '../common/Modal';
 
 interface CreateEmployeeModalProps {
@@ -27,7 +28,8 @@ export function CreateEmployeeModal({
   const [email, setEmail] = useState<string>('');
   const [phone, setPhone] = useState<string>('');
   const [role, setRole] = useState<EmployeeRole | ''>('');
-  const [department, setDepartment] = useState<string>('');
+  const [departmentCode, setDepartmentCode] = useState<string>('');
+  const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
   const [jobTitle, setJobTitle] = useState<string>('Nhân viên');
   const [joinDate, setJoinDate] = useState<string>('');
   const [citizenId, setCitizenId] = useState<string>('');
@@ -49,7 +51,8 @@ export function CreateEmployeeModal({
       setEmail('');
       setPhone('');
       setRole('');
-      setDepartment('');
+      setDepartmentCode('');
+      setDepartments([]);
       setJobTitle('Nhân viên');
       setJoinDate('');
       setCitizenId('');
@@ -59,6 +62,13 @@ export function CreateEmployeeModal({
       setDependentsCount('0');
       setErrorMessage('');
       setIsSubmitting(false);
+      void settingsService.getDepartments()
+        .then(setDepartments)
+        .catch((error: unknown) => {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Không thể tải danh sách phòng ban.',
+          );
+        });
     }
   }, [isOpen]);
 
@@ -98,6 +108,10 @@ export function CreateEmployeeModal({
       setErrorMessage('Vui lòng chọn vai trò.');
       return;
     }
+    if (!departmentCode) {
+      setErrorMessage('Vui lòng chọn phòng ban.');
+      return;
+    }
     setIsSubmitting(true);
     try {
       await onSubmit({
@@ -106,7 +120,8 @@ export function CreateEmployeeModal({
         email: email.trim(),
         phone: phone.trim(),
         role,
-        department: department || 'Nhân sự',
+        department: departments.find((dept) => dept.code === departmentCode)?.name ?? '',
+        maPB: departmentCode,
         jobTitle: jobTitle || 'Nhân viên',
         joinDate: joinDate.trim() || new Date().toLocaleDateString('vi-VN'),
         citizenId: citizenId.trim(),
@@ -277,14 +292,15 @@ export function CreateEmployeeModal({
           <div className="relative">
             <select
               id="emp-dept"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
+              value={departmentCode}
+              onChange={(e) => setDepartmentCode(e.target.value)}
+              disabled={departments.length === 0}
               className="h-[42px] w-full cursor-pointer appearance-none rounded-[8px] border border-[#dce3ea] bg-white pr-9 pl-3.5 text-[14px] text-[#243447] focus:border-[#49a5c1] focus:outline-none"
             >
               <option value="">Chọn phòng ban</option>
-              {DEPARTMENT_OPTIONS.map((dept) => (
-                <option key={dept} value={dept}>
-                  {dept}
+              {departments.map((dept) => (
+                <option key={dept.code} value={dept.code}>
+                  {dept.name}
                 </option>
               ))}
             </select>

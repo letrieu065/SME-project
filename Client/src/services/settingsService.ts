@@ -39,6 +39,13 @@ async function fetchServerDepartments(): Promise<DepartmentRecord[]> {
 }
 
 export const settingsService = {
+  async getDepartments(): Promise<DepartmentRecord[]> {
+    if (isMockMode) {
+      return mockDelay(structuredClone(settingsStore.departments), 180);
+    }
+    return fetchServerDepartments();
+  },
+
   async getSettingsBundle(): Promise<SettingsBundle> {
     if (isMockMode) {
       return mockDelay(settingsStore, 240);
