@@ -31,7 +31,7 @@ const mapEmployeeNotification = (request) => ({
     type: toNotificationType(request.loai),
 });
 const getVisibleRequests = async (currentUser) => {
-    const isManagementRole = currentUser.roles.some((role) => ['MANAGER', 'HR', 'DIRECTOR', 'ADMIN'].includes(role));
+    const isManagementRole = currentUser.roles.some((role) => ['MANAGER', 'HR', 'ADMIN'].includes(role));
     if (isManagementRole) {
         const where = currentUser.roles.includes('MANAGER')
             ? {
@@ -93,7 +93,7 @@ const getVisibleRequests = async (currentUser) => {
 };
 const getNotifications = async (currentUser) => {
     const requests = await getVisibleRequests(currentUser);
-    const isManagementRole = currentUser.roles.some((role) => ['MANAGER', 'HR', 'DIRECTOR', 'ADMIN'].includes(role));
+    const isManagementRole = currentUser.roles.some((role) => ['MANAGER', 'HR', 'ADMIN'].includes(role));
     return requests.map(isManagementRole ? mapManagerNotification : mapEmployeeNotification);
 };
 exports.getNotifications = getNotifications;

@@ -6,6 +6,7 @@ import type {
 } from '../types/payroll';
 
 export const PAYROLL_PERIOD_OPTIONS: Array<{ key: string; label: string }> = [
+  { key: '2026-10', label: 'Tháng 10/2026' },
   { key: '2026-11', label: 'Tháng 11/2026' },
   { key: '2026-12', label: 'Tháng 12/2026' },
 ];
@@ -99,6 +100,17 @@ export const INITIAL_NOVEMBER_ROWS: PayrollEmployeeRow[] = [
 ];
 
 export const MOCK_PAYROLL_PERIODS: Record<string, PayrollPeriodData> = {
+  '2026-10': {
+    periodKey: '2026-10',
+    monthLabel: 'Tháng 10/2026',
+    year: 2026,
+    status: 'uncalculated',
+    statusLabel: 'Chưa tính lương',
+    statusNote: 'Kỳ công tháng 10/2026 đã khóa, chưa tính lương.',
+    warningCount: 0,
+    warningMessage: '',
+    rows: [],
+  },
   '2026-11': {
     periodKey: '2026-11',
     monthLabel: 'Tháng 11/2026',

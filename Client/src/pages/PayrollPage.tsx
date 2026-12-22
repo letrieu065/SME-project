@@ -33,6 +33,7 @@ import type {
   PayrollDataIssue,
   PayrollEmployeeRow,
   PayrollPeriodData,
+  PayrollPeriodOption,
 } from '../types/payroll';
 
 function formatThousands(amount: number): string {
@@ -53,6 +54,13 @@ export function PayrollPage({ currentRole }: PayrollPageProps) {
   const canExport = currentRole ? canExportPayroll(currentRole) : false;
   const canPublish = currentRole ? canPublishPayroll(currentRole) : false;
   const [periodKey, setPeriodKey] = useState<string>(() => getCurrentPeriodKey());
+  const [periodOptions, setPeriodOptions] = useState<PayrollPeriodOption[]>(
+    PAYROLL_PERIOD_OPTIONS.map((option) => ({
+      ...option,
+      attendanceStatus: 'DA_KHOA',
+      payrollStatus: 'uncalculated',
+    })),
+  );
   const [department, setDepartment] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
 
@@ -66,6 +74,22 @@ export function PayrollPage({ currentRole }: PayrollPageProps) {
     null,
   );
   const [actionModal, setActionModal] = useState<PayrollActionType>(null);
+
+  useEffect(() => {
+    let active = true;
+    void payrollService.getPayrollPeriods().then((options) => {
+      if (!active || options.length === 0) return;
+      setPeriodOptions(options);
+      setPeriodKey((current) =>
+        options.some((option) => option.key === current) ? current : options[0].key,
+      );
+    }).catch(() => {
+      // Bảng lương vẫn giữ danh sách demo đã khai báo nếu API danh sách kỳ chưa sẵn sàng.
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const loadPayroll = useCallback(async () => {
     setStatus('loading');
@@ -291,7 +315,7 @@ export function PayrollPage({ currentRole }: PayrollPageProps) {
               onChange={(e) => setPeriodKey(e.target.value)}
               className="h-[40px] w-[170px] cursor-pointer appearance-none rounded-[8px] border border-[#dce3ea] bg-white pr-9 pl-3 text-[14px] text-[#243447] focus:border-[#49a5c1] focus:outline-none"
             >
-              {PAYROLL_PERIOD_OPTIONS.map((opt) => (
+              {periodOptions.map((opt) => (
                 <option key={opt.key} value={opt.key}>
                   {opt.label}
                 </option>

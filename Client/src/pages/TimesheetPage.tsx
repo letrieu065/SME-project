@@ -24,8 +24,25 @@ import type {
 import type { AsyncStatus } from '../types/common';
 import type { PortalRole } from '../types/auth';
 import { canAdjustAttendance, canExportAttendance, canFreezeAttendance } from '../types/auth';
+import { getCurrentPeriodKey } from '../utils/period';
 
-const DAYS_IN_MONTH = Array.from({ length: 31 }, (_, idx) => idx + 1);
+function shiftPeriod(periodKey: string, offset: number): string {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(periodKey);
+  if (!match) return getCurrentPeriodKey();
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1 + offset, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function getDaysInPeriod(periodKey: string): number {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(periodKey);
+  if (!match) return 31;
+  return new Date(Number(match[1]), Number(match[2]), 0).getDate();
+}
+
+function formatPeriodLabel(periodKey: string): string {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(periodKey);
+  return match ? `Tháng ${Number(match[2])}/${match[1]}` : 'Kỳ công không xác định';
+}
 
 function getCellBadgeClasses(status: TimesheetCellStatus): string {
   switch (status) {
@@ -54,6 +71,7 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
   const [isCreatingPeriod, setIsCreatingPeriod] = useState(false);
 
   const [data, setData] = useState<TimesheetData | null>(null);
+  const [periodKey, setPeriodKey] = useState<string>(() => getCurrentPeriodKey());
   const [viewMode, setViewMode] = useState<'days' | 'hours'>('days');
   const [department, setDepartment] = useState<string>('all');
 
@@ -71,8 +89,9 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
   const loadTimesheet = useCallback(async () => {
     setStatus('loading');
     setErrorMessage('');
+    setData(null);
     try {
-      const res = await attendanceService.getTimesheet(department);
+      const res = await attendanceService.getTimesheet(periodKey, department);
       setData(res);
       setStatus('success');
     } catch (error) {
@@ -81,7 +100,7 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
         error instanceof Error ? error.message : 'Không thể tải bảng công.',
       );
     }
-  }, [department]);
+  }, [department, periodKey]);
 
   useEffect(() => {
     void loadTimesheet();
@@ -106,13 +125,14 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
       checkIn,
       checkOut,
       recordId,
+      periodKey,
     );
     setData(updated);
-    setToastMessage(`Đã cập nhật công ngày ${String(day).padStart(2, '0')}/12/2026.`);
+    setToastMessage(`Đã cập nhật công ngày ${String(day).padStart(2, '0')} trong ${formatPeriodLabel(periodKey)}.`);
   };
 
   const handleConfirmLock = async (force: boolean) => {
-    const locked = await attendanceService.lockTimesheet({ force });
+    const locked = await attendanceService.lockTimesheet({ force }, periodKey);
     setData(locked);
     setToastMessage(`Đã đóng băng kỳ công ${locked.monthLabel}.`);
   };
@@ -137,7 +157,7 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
               ) : null}
             </div>
             <p className="mt-1 text-[14px] text-[#526478]">
-              Tổng hợp công tháng 12/2026
+              Tổng hợp công {data?.monthLabel ?? formatPeriodLabel(periodKey)}
             </p>
           </div>
 
@@ -148,10 +168,10 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
               onClick={async () => {
                 setIsCreatingPeriod(true);
                 try {
-                  const now = new Date();
+                  const [namStr, thangStr] = periodKey.split('-');
                   const res = await attendanceService.createAttendancePeriod({
-                    thang: now.getMonth() + 1,
-                    nam: now.getFullYear(),
+                    thang: Number(thangStr),
+                    nam: Number(namStr),
                   });
                   setToastMessage(res.message);
                 } catch (err) {
@@ -171,9 +191,9 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
               <button
                 type="button"
                 onClick={async () => {
-                  const now = new Date();
-                  const thang = now.getMonth() + 1;
-                  const nam = now.getFullYear();
+                  const [namStr, thangStr] = periodKey.split('-');
+                  const thang = Number(thangStr);
+                  const nam = Number(namStr);
                   try {
                     await attendanceService.exportTimesheetExcel(thang, nam);
                     setToastMessage(`Đã xuất bảng công tháng ${thang}/${nam}.`);
@@ -192,7 +212,7 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
             {canFreeze ? (
               <button
                 type="button"
-                disabled={!data || data.isLocked}
+                disabled={!data || data.rows.length === 0 || data.isLocked}
                 onClick={() => setIsLockModalOpen(true)}
                 className="h-[40px] cursor-pointer rounded-[8px] bg-[#247b95] px-4 text-[14px] font-medium text-white hover:bg-[#1e687f] disabled:cursor-not-allowed disabled:bg-[#aab8c6]"
               >
@@ -218,25 +238,31 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
             <button
               type="button"
               aria-label="Tháng trước"
+              onClick={() => setPeriodKey((current) => shiftPeriod(current, -1))}
               className="flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-[#dce3ea] bg-white text-[#526478] hover:bg-slate-50"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="px-2 text-[14px] font-semibold text-[#243447]">
-              {data?.monthLabel ?? 'Tháng 12/2026'}
+              {data?.monthLabel ?? formatPeriodLabel(periodKey)}
             </span>
             <button
               type="button"
               aria-label="Tháng sau"
+              onClick={() => setPeriodKey((current) => shiftPeriod(current, 1))}
               className="flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-[#dce3ea] bg-white text-[#526478] hover:bg-slate-50"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="rounded-[8px] border border-[#dce3ea] bg-white px-3.5 py-2 text-[14px] text-[#243447]">
+          <button
+            type="button"
+            onClick={() => setPeriodKey(getCurrentPeriodKey())}
+            className="cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-3.5 py-2 text-[14px] text-[#243447] hover:bg-slate-50"
+          >
             Tháng này
-          </div>
+          </button>
 
           {/* Days vs Hours Switch */}
           <div className="flex items-center gap-6 border-b border-slate-200">
@@ -307,7 +333,7 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
                     <th className="sticky left-0 z-10 min-w-[140px] bg-white px-3 py-3">
                       Nhân viên
                     </th>
-                    {DAYS_IN_MONTH.map((day) => (
+                    {Array.from({ length: data.daysInMonth ?? getDaysInPeriod(periodKey) }, (_, index) => index + 1).map((day) => (
                       <th key={day} className="min-w-[42px] px-1 py-3 text-center">
                         {String(day).padStart(2, '0')}
                       </th>
@@ -326,7 +352,7 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
                       <td className="sticky left-0 z-10 bg-white px-3 font-medium text-[#243447]">
                         {row.employeeName}
                       </td>
-                      {DAYS_IN_MONTH.map((day) => {
+                      {Array.from({ length: data.daysInMonth ?? getDaysInPeriod(periodKey) }, (_, index) => index + 1).map((day) => {
                         const cell = row.days[day] ?? {
                           day,
                           status: 'empty' as const,
@@ -414,8 +440,8 @@ export function TimesheetPage({ currentRole = 'HR' }: TimesheetPageProps) {
 
       <AuditPreviewModal
         isOpen={isLockModalOpen}
-        periodKey="2026-12"
-        monthLabel={data?.monthLabel ?? 'Tháng 12/2026'}
+        periodKey={periodKey}
+        monthLabel={data?.monthLabel ?? formatPeriodLabel(periodKey)}
         department={department}
         defaultHasTimesheetErrors={(data?.unresolvedErrorCount ?? 0) > 0}
         onClose={() => setIsLockModalOpen(false)}

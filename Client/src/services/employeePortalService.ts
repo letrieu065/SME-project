@@ -21,6 +21,7 @@ import type {
   UpdatePersonalContactPayload,
 } from '../types/employeePortal';
 import type { CreateRequestPayload, RequestRecord, RequestType } from '../types/request';
+import type { PayrollPeriodOption } from '../types/payroll';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
 import { authService, readStoredSession } from './authService';
 import {
@@ -631,6 +632,33 @@ export const employeePortalService = {
       }
       throw error;
     }
+  },
+
+  async getMyPayrollPeriods(): Promise<PayrollPeriodOption[]> {
+    if (isMockMode) {
+      const periods = [
+        {
+          key: '2026-10',
+          label: 'Tháng 10/2026',
+          attendanceStatus: 'DA_KHOA' as const,
+          payrollStatus: 'uncalculated' as const,
+        },
+        ...Object.values(MOCK_PERSONAL_PAYSLIPS).map((payslip) => ({
+          key: payslip.periodKey,
+          label: payslip.monthLabel,
+          attendanceStatus: 'DA_KHOA' as const,
+          payrollStatus: payslip.isPublished ? 'published' as const : 'uncalculated' as const,
+        })),
+      ];
+      return mockDelay(
+        Array.from(new Map(periods.map((period) => [period.key, period])).values())
+          .sort((a, b) => b.key.localeCompare(a.key)),
+        180,
+      );
+    }
+
+    const res = await apiClient.get<ApiResponse<PayrollPeriodOption[]>>('/payroll/payslips/my-periods');
+    return res.data;
   },
 
   async getMyNotifications(): Promise<EmployeeNotificationItem[]> {

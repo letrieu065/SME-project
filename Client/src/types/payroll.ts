@@ -44,6 +44,13 @@ export interface PayrollPeriodData {
   rows: PayrollEmployeeRow[];
 }
 
+export interface PayrollPeriodOption {
+  key: string;
+  label: string;
+  attendanceStatus: 'MO' | 'DA_KHOA';
+  payrollStatus: PayrollPeriodStatus;
+}
+
 export interface PayrollHistoryEntry {
   periodKey: string;
   monthLabel: string;

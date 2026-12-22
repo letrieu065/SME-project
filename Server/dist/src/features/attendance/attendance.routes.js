@@ -53,8 +53,8 @@ router.post('/check-in', (0, freezeGuard_middleware_1.checkPeriodNotFrozen)(() =
 router.post('/check-out', (0, freezeGuard_middleware_1.checkPeriodNotFrozen)(() => getVnPeriod()), attendanceController.checkOut);
 router.get('/today', attendanceController.getTodayAttendance);
 router.get('/my-timesheet', attendanceController.getMyTimesheet);
-router.get('/logs', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN', 'DIRECTOR']), attendanceController.getAttendanceLogs);
+router.get('/logs', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN', 'ACCOUNTANT']), attendanceController.getAttendanceLogs);
 router.patch('/logs/:id', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN']), attendanceController.adjustAttendanceLog);
-router.get('/timesheet', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN', 'DIRECTOR']), attendanceController.getCompanyTimesheet);
-router.post('/periods', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN']), attendanceController.createAttendancePeriod);
+router.get('/timesheet', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN', 'ACCOUNTANT']), attendanceController.getCompanyTimesheet);
+router.post('/periods', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN', 'ACCOUNTANT']), attendanceController.createAttendancePeriod);
 exports.default = router;

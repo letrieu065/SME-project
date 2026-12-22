@@ -81,8 +81,8 @@ const updateUserStatus = async (userId, status, currentUser) => {
         throw new app_error_util_1.AppError(404, 'Không tìm thấy tài khoản nhân viên');
     }
     const targetRole = existing.nhanVien.vaiTro;
-    if ((targetRole === 'ADMIN' || targetRole === 'DIRECTOR') && !currentUser?.roles.includes('ADMIN')) {
-        throw new app_error_util_1.AppError(403, 'Chỉ ADMIN mới có quyền khóa hoặc mở khóa tài khoản ADMIN/DIRECTOR');
+    if ((targetRole === 'ADMIN' || targetRole === 'ACCOUNTANT') && !currentUser?.roles.includes('ADMIN')) {
+        throw new app_error_util_1.AppError(403, 'Chỉ ADMIN mới có quyền khóa hoặc mở khóa tài khoản ADMIN/ACCOUNTANT');
     }
     const updated = await prisma_1.default.taiKhoan.update({
         where: { maNV: userId },
@@ -116,8 +116,8 @@ const resetPasswordByAdmin = async (userId, currentUser) => {
         throw new app_error_util_1.AppError(404, 'Không tìm thấy tài khoản nhân viên');
     }
     const targetRole = existing.nhanVien.vaiTro;
-    if ((targetRole === 'ADMIN' || targetRole === 'DIRECTOR') && !currentUser?.roles.includes('ADMIN')) {
-        throw new app_error_util_1.AppError(403, 'Chỉ ADMIN mới có quyền đặt lại mật khẩu tài khoản ADMIN/DIRECTOR');
+    if ((targetRole === 'ADMIN' || targetRole === 'ACCOUNTANT') && !currentUser?.roles.includes('ADMIN')) {
+        throw new app_error_util_1.AppError(403, 'Chỉ ADMIN mới có quyền đặt lại mật khẩu tài khoản ADMIN/ACCOUNTANT');
     }
     const defaultPassword = existing.nhanVien.cccd;
     const hashedPassword = await bcrypt_1.default.hash(defaultPassword, BCRYPT_SALT_ROUNDS);

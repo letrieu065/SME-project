@@ -47,11 +47,11 @@ router.use(auth_middleware_1.authenticate);
 // Nhân viên tự cập nhật thông tin cá nhân
 router.patch('/profile/me', employeeController.updateMyProfile);
 // Quản lý xem danh sách nhân sự (HR, Admin xem tất cả; Manager xem phòng ban mình)
-router.get('/', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN', 'MANAGER', 'DIRECTOR']), employeeController.getAllEmployees);
+router.get('/', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN', 'MANAGER']), employeeController.getAllEmployees);
 // Tiếp nhận nhân sự mới
 router.post('/', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN']), employeeController.createEmployee);
 // HR/Admin cập nhật hồ sơ nhân viên theo đúng mã trên URL.
 router.patch('/:id', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN']), employeeController.updateEmployee);
 // Xem chi tiết hồ sơ
-router.get('/:id', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN', 'MANAGER', 'DIRECTOR', 'EMPLOYEE']), employeeController.getEmployeeById);
+router.get('/:id', (0, rbac_middleware_1.authorize)(['HR', 'ADMIN', 'MANAGER', 'EMPLOYEE']), employeeController.getEmployeeById);
 exports.default = router;

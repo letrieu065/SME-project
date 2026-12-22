@@ -1,4 +1,3 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -6,13 +5,15 @@ import { LoadingState } from '../../components/common/LoadingState';
 import { employeePortalService } from '../../services/employeePortalService';
 import type { AsyncStatus } from '../../types/common';
 import type { PersonalPayslipItem } from '../../types/employeePortal';
+import type { PayrollPeriodOption } from '../../types/payroll';
 
 function formatVnd(amount: number): string {
   return `${amount.toLocaleString('vi-VN')} đ`;
 }
 
 export function EmployeePayslipPage() {
-  const [periodKey, setPeriodKey] = useState<'2026-11' | '2026-12'>('2026-11');
+  const [periodKey, setPeriodKey] = useState<string>('');
+  const [periodOptions, setPeriodOptions] = useState<PayrollPeriodOption[]>([]);
   const [payslip, setPayslip] = useState<PersonalPayslipItem | null>(null);
   const [status, setStatus] = useState<AsyncStatus>('loading');
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -21,7 +22,20 @@ export function EmployeePayslipPage() {
     setStatus('loading');
     setErrorMessage('');
     try {
-      const data = await employeePortalService.getMyPayslip(periodKey);
+      const options = await employeePortalService.getMyPayrollPeriods();
+      setPeriodOptions(options);
+      const selectedPeriodKey = options.some((option) => option.key === periodKey)
+        ? periodKey
+        : options[0]?.key ?? '';
+      if (!selectedPeriodKey) {
+        throw new Error('Chưa có kỳ lương nào trong hệ thống.');
+      }
+      if (selectedPeriodKey !== periodKey) {
+        setPeriodKey(selectedPeriodKey);
+        return;
+      }
+
+      const data = await employeePortalService.getMyPayslip(selectedPeriodKey);
       setPayslip(data);
       setStatus('success');
     } catch (error) {
@@ -47,29 +61,19 @@ export function EmployeePayslipPage() {
 
       {/* Bộ chọn kỳ lương */}
       <div className="flex items-center justify-between gap-4">
-        <p className="text-[16px] font-bold text-[#243447]">
-          {periodKey === '2026-11' ? 'Tháng 11/2026' : 'Tháng 12/2026'}
-        </p>
-
-        {periodKey === '2026-11' ? (
-          <button
-            type="button"
-            onClick={() => setPeriodKey('2026-12')}
-            className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-[8px] border border-[#dce3ea] bg-white px-3.5 text-[13px] font-medium text-[#243447] hover:bg-slate-50"
-          >
-            <span>Tháng 12</span>
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setPeriodKey('2026-11')}
-            className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-[8px] border border-[#dce3ea] bg-white px-3.5 text-[13px] font-medium text-[#243447] hover:bg-slate-50"
-          >
-            <ChevronLeft className="h-4 w-4" />
-            <span>Tháng 11</span>
-          </button>
-        )}
+        <select
+          aria-label="Chọn kỳ phiếu lương"
+          value={periodKey}
+          onChange={(event) => setPeriodKey(event.target.value)}
+          disabled={periodOptions.length === 0}
+          className="h-9 min-w-[180px] cursor-pointer rounded-[8px] border border-[#dce3ea] bg-white px-3 text-[13px] font-medium text-[#243447] focus:border-[#49a5c1] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100"
+        >
+          {periodOptions.map((option) => (
+            <option key={option.key} value={option.key}>
+              {option.label}{option.payrollStatus === 'published' ? ' · Đã phát hành' : ' · Chưa phát hành'}
+            </option>
+          ))}
+        </select>
       </div>
 
       {status === 'loading' ? (
@@ -88,10 +92,15 @@ export function EmployeePayslipPage() {
             action={
               <button
                 type="button"
-                onClick={() => setPeriodKey('2026-11')}
+                onClick={() => {
+                  const firstPublished = periodOptions.find(
+                    (option) => option.payrollStatus === 'published',
+                  );
+                  if (firstPublished) setPeriodKey(firstPublished.key);
+                }}
                 className="cursor-pointer rounded-lg bg-[#247b95] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1e687f]"
               >
-                Xem phiếu lương tháng 11
+                Xem kỳ đã phát hành
               </button>
             }
           />

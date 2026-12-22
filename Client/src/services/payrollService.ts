@@ -15,6 +15,7 @@ import type {
   PayrollEmployeeRow,
   PayrollHistoryEntry,
   PayrollPeriodData,
+  PayrollPeriodOption,
   PayrollPeriodStatus,
 } from '../types/payroll';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
@@ -86,6 +87,23 @@ interface ServerAuditPreviewResponse {
 }
 
 export const payrollService = {
+  async getPayrollPeriods(): Promise<PayrollPeriodOption[]> {
+    if (isMockMode) {
+      const options = Object.values(payrollStore)
+        .map((period) => ({
+          key: period.periodKey,
+          label: period.monthLabel,
+          attendanceStatus: 'DA_KHOA' as const,
+          payrollStatus: period.status,
+        }))
+        .sort((a, b) => b.key.localeCompare(a.key));
+      return mockDelay(options, 180);
+    }
+
+    const res = await apiClient.get<ApiResponse<PayrollPeriodOption[]>>('/payroll/periods');
+    return res.data;
+  },
+
   async getPayrollPeriod(
     periodKey: string,
     filters?: { department?: string; search?: string },

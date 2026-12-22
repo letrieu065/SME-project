@@ -8,7 +8,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getMyRequests = exports.reviewRequest = exports.getPendingRequests = exports.createRequest = void 0;
+exports.getMyRequests = exports.reviewRequest = exports.getPendingRequests = exports.createRequest = exports.canReviewRequest = void 0;
 const crypto_1 = __importDefault(require("crypto"));
 const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));
@@ -44,6 +44,18 @@ const calculateLeaveDays = (startDate, endDate, buoiNghi) => {
     }
     return diffDays;
 };
+const canReviewRequest = (currentUser, requestOwner) => {
+    if (currentUser.roles.includes('ADMIN')) {
+        return requestOwner.vaiTro === 'MANAGER' || requestOwner.vaiTro === 'HR';
+    }
+    if (currentUser.roles.includes('HR')) {
+        return requestOwner.vaiTro === 'EMPLOYEE';
+    }
+    return currentUser.roles.includes('MANAGER') &&
+        requestOwner.vaiTro === 'EMPLOYEE' &&
+        requestOwner.maPB === currentUser.maPB;
+};
+exports.canReviewRequest = canReviewRequest;
 const toRequestResponse = (record) => ({
     maDon: record.maDon,
     maNV: record.maNV,
@@ -171,10 +183,10 @@ const getPendingRequests = async (currentUser, query) => {
     const page = Math.max(1, Number(query?.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(query?.limit) || 50));
     const skip = (page - 1) * limit;
-    const isDirectorOrAdmin = currentUser.roles.includes('DIRECTOR') || currentUser.roles.includes('ADMIN');
+    const isAdmin = currentUser.roles.includes('ADMIN');
     const isHr = currentUser.roles.includes('HR');
     const isManager = currentUser.roles.includes('MANAGER');
-    if (isDirectorOrAdmin) {
+    if (isAdmin) {
         where.nhanVien = {
             vaiTro: { in: ['MANAGER', 'HR'] },
         };
@@ -232,14 +244,7 @@ const reviewRequest = async (requestId, currentUser, reviewData) => {
         if (don.maNV === currentUser.sub) {
             throw new app_error_util_1.AppError(403, 'Bạn không thể tự phê duyệt đơn của chính mình');
         }
-        const isDirectorOrAdmin = currentUser.roles.includes('DIRECTOR') ||
-            currentUser.roles.includes('ADMIN');
-        const isHrForEmployee = currentUser.roles.includes('HR') &&
-            don.nhanVien.vaiTro === 'EMPLOYEE';
-        const isManagerOfDept = currentUser.roles.includes('MANAGER') &&
-            don.nhanVien.maPB === currentUser.maPB &&
-            don.nhanVien.vaiTro === 'EMPLOYEE';
-        if (!isDirectorOrAdmin && !isHrForEmployee && !isManagerOfDept) {
+        if (!(0, exports.canReviewRequest)(currentUser, don.nhanVien)) {
             throw new app_error_util_1.AppError(403, 'Bạn không có quyền phê duyệt đơn từ này');
         }
         let targetMaChamCong = don.maChamCong ?? undefined;

@@ -13,7 +13,9 @@ const router = Router();
 
 router.use(authenticate);
 
+router.get('/payslips/my-periods', payrollController.getMyPayrollPeriods);
 router.get('/payslips/my-payslip', payrollController.getMyPayslip);
+router.get('/periods', authorize(['HR', 'ADMIN', 'ACCOUNTANT']), payrollController.getPayrollPeriods);
 router.get('/periods/:periodKey', authorize(['HR', 'ADMIN', 'ACCOUNTANT']), payrollController.getPayrollPeriod);
 router.post('/periods/:periodKey/publish', authorize(['ACCOUNTANT']), payrollController.publishPayrollPeriod);
 router.post('/audit-preview', authorize(['HR', 'ADMIN', 'ACCOUNTANT']), payrollController.auditAttendancePreview);

@@ -58,6 +58,6 @@ router.post('/', upload_middleware_1.uploadProofFile, (0, freezeGuard_middleware
     return { thang: parsed.getUTCMonth() + 1, nam: parsed.getUTCFullYear() };
 }), requestController.createRequest);
 router.get('/my', requestController.getMyRequests);
-router.get('/pending', (0, rbac_middleware_1.authorize)(['MANAGER', 'HR', 'ADMIN', 'DIRECTOR']), requestController.getPendingRequests);
-router.patch('/:id/review', (0, rbac_middleware_1.authorize)(['MANAGER', 'HR', 'ADMIN', 'DIRECTOR']), requestController.reviewRequest);
+router.get('/pending', (0, rbac_middleware_1.authorize)(['MANAGER', 'HR', 'ADMIN']), requestController.getPendingRequests);
+router.patch('/:id/review', (0, rbac_middleware_1.authorize)(['MANAGER', 'HR', 'ADMIN']), requestController.reviewRequest);
 exports.default = router;

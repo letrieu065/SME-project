@@ -11,9 +11,23 @@ import type {
 } from '../types/attendance';
 import type { ApiResponse } from '../types/common';
 import { ApiClientError, apiClient, isMockMode, mockDelay } from './apiClient';
+import { getCurrentPeriodKey } from '../utils/period';
 
 let logStore: AttendanceLogRecord[] = structuredClone(MOCK_ATTENDANCE_LOGS);
 let timesheetStore: TimesheetData = structuredClone(MOCK_TIMESHEET_DATA);
+
+function parsePeriodKey(periodKey: string): { thang: number; nam: number } {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(periodKey.trim());
+  if (!match) {
+    throw new ApiClientError('Kỳ công không hợp lệ. Định dạng yêu cầu là YYYY-MM.', 400, 'INVALID_PERIOD');
+  }
+  return { nam: Number(match[1]), thang: Number(match[2]) };
+}
+
+function getMonthLabel(periodKey: string): string {
+  const { thang, nam } = parsePeriodKey(periodKey);
+  return `Tháng ${thang}/${nam}`;
+}
 
 function countUnresolvedErrors(rows: EmployeeTimesheetRow[]): number {
   let count = 0;
@@ -208,26 +222,31 @@ export const attendanceService = {
     return res.data;
   },
 
-  async getTimesheet(department: string): Promise<TimesheetData> {
+  async getTimesheet(periodKey: string = getCurrentPeriodKey(), department: string = 'all'): Promise<TimesheetData> {
+    const { thang, nam } = parsePeriodKey(periodKey);
     if (isMockMode) {
+      const isDemoPeriod = periodKey === '2026-12';
       const rows =
-        department === 'all'
+        !isDemoPeriod
+          ? []
+          : department === 'all'
           ? timesheetStore.rows
           : timesheetStore.rows.filter((r) => r.department === department);
       return mockDelay(
         {
           ...timesheetStore,
-          unresolvedErrorCount: countUnresolvedErrors(timesheetStore.rows),
+          monthLabel: getMonthLabel(periodKey),
+          daysInMonth: new Date(nam, thang, 0).getDate(),
+          unresolvedErrorCount: countUnresolvedErrors(rows),
           rows,
         },
         240,
       );
     }
 
-    const now = new Date();
     const params = new URLSearchParams({
-      thang: String(now.getMonth() + 1),
-      nam: String(now.getFullYear()),
+      thang: String(thang),
+      nam: String(nam),
       department,
     });
     const res = await apiClient.get<ApiResponse<TimesheetData>>(
@@ -242,6 +261,7 @@ export const attendanceService = {
     checkIn: string,
     checkOut: string,
     recordId?: string,
+    periodKey: string = getCurrentPeriodKey(),
   ): Promise<TimesheetData> {
     if (isMockMode) {
       if (timesheetStore.isLocked) {
@@ -299,10 +319,14 @@ export const attendanceService = {
       `/attendance/logs/${encodeURIComponent(recordId)}`,
       { checkIn, checkOut, note: `HR điều chỉnh ngày ${day} của nhân viên ${employeeId}.` },
     );
-    return this.getTimesheet('all');
+    return this.getTimesheet(periodKey, 'all');
   },
 
-  async lockTimesheet(options?: { force?: boolean }): Promise<TimesheetData> {
+  async lockTimesheet(
+    options?: { force?: boolean },
+    periodKey: string = getCurrentPeriodKey(),
+  ): Promise<TimesheetData> {
+    const { thang, nam } = parsePeriodKey(periodKey);
     if (isMockMode) {
       const errors = countUnresolvedErrors(timesheetStore.rows);
       if (errors > 0 && !options?.force) {
@@ -314,21 +338,21 @@ export const attendanceService = {
       }
       timesheetStore = {
         ...timesheetStore,
+        monthLabel: getMonthLabel(periodKey),
+        daysInMonth: new Date(nam, thang, 0).getDate(),
         isLocked: true,
       };
       return mockDelay(timesheetStore, 280);
     }
 
-    const now = new Date();
-    const thang = now.getMonth() + 1;
-    const nam = now.getFullYear();
     await apiClient.post<ApiResponse<unknown>, { thang: number; nam: number }>(
       '/payroll/freeze',
       { thang, nam },
     );
     return {
       ...structuredClone(timesheetStore),
-      monthLabel: `Tháng ${thang}/${nam}`,
+      monthLabel: getMonthLabel(periodKey),
+      daysInMonth: new Date(nam, thang, 0).getDate(),
       isLocked: true,
       unresolvedErrorCount: 0,
       rows: [],

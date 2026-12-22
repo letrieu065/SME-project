@@ -46,6 +46,7 @@ export interface EmployeeTimesheetRow {
 
 export interface TimesheetData {
   monthLabel: string;
+  daysInMonth?: number;
   isLocked: boolean;
   unresolvedErrorCount: number;
   rows: EmployeeTimesheetRow[];

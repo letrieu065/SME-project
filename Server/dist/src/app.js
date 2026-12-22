@@ -23,7 +23,7 @@ const createApp = () => {
     const app = (0, express_1.default)();
     // Cài đặt Global Middlewares
     app.use((0, helmet_1.default)()); // Bảo mật HTTP headers
-    // Cấu hình CORS nghiêm ngặt theo Whitelist Domain
+    // CORS dùng whitelist cấu hình; môi trường development mở localhost để chạy Vite ở cổng động.
     const clientUrls = (process.env.CLIENT_URL || '')
         .split(',')
         .map((url) => url.trim().replace(/\/$/, ''))

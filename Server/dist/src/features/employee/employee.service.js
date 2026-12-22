@@ -135,7 +135,7 @@ const getEmployeeById = async (maNV, currentUser) => {
 exports.getEmployeeById = getEmployeeById;
 const createEmployee = async (employeeData, currentUser) => {
     const vaiTro = employeeData.roles?.[0] ?? 'EMPLOYEE';
-    if (!currentUser.roles.includes('ADMIN') && ['ADMIN', 'DIRECTOR', 'HR'].includes(vaiTro)) {
+    if (!currentUser.roles.includes('ADMIN') && ['ADMIN', 'ACCOUNTANT', 'HR'].includes(vaiTro)) {
         throw new app_error_util_1.AppError(403, 'HR không được tạo tài khoản với vai trò đặc quyền');
     }
     const temporaryPassword = generateTemporaryPassword();
@@ -235,11 +235,11 @@ const updateEmployee = async (maNV, employeeData, currentUser) => {
         throw new app_error_util_1.AppError(404, 'Không tìm thấy hồ sơ nhân viên');
     const isAdmin = currentUser.roles.includes('ADMIN');
     const isHr = currentUser.roles.includes('HR');
-    if (isHr && !isAdmin && ['ADMIN', 'DIRECTOR', 'HR'].includes(employeeData.vaiTro ?? existing.vaiTro)) {
+    if (isHr && !isAdmin && ['ADMIN', 'ACCOUNTANT', 'HR'].includes(employeeData.vaiTro ?? existing.vaiTro)) {
         throw new app_error_util_1.AppError(403, 'HR không được gán hoặc chỉnh sửa vai trò đặc quyền của tài khoản này');
     }
-    if (isHr && !isAdmin && ['ADMIN', 'DIRECTOR'].includes(existing.vaiTro)) {
-        throw new app_error_util_1.AppError(403, 'HR không được chỉnh sửa tài khoản ADMIN hoặc DIRECTOR');
+    if (isHr && !isAdmin && ['ADMIN', 'ACCOUNTANT'].includes(existing.vaiTro)) {
+        throw new app_error_util_1.AppError(403, 'HR không được chỉnh sửa tài khoản ADMIN hoặc ACCOUNTANT');
     }
     if (employeeData.maPB !== undefined) {
         const department = await prisma_1.default.phongBan.findUnique({ where: { maPB: employeeData.maPB } });

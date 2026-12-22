@@ -135,7 +135,6 @@ export const calculatePayrollAmounts = (
 
 export const assertPublishablePayrollStatuses = (
   rows: Array<{ maNV: string; trangThai: string }>,
-  nguoiDuyetMaNV: string,
 ): void => {
   if (rows.some((row) => row.trangThai === 'DA_CHI_TRA')) {
     throw new AppError(409, 'Kỳ lương đã có bản ghi đã chi trả, không thể công bố lại');
@@ -145,9 +144,6 @@ export const assertPublishablePayrollStatuses = (
   }
   if (rows.some((row) => row.trangThai !== 'NHAP')) {
     throw new AppError(409, 'Kỳ lương chỉ được chuyển từ NHAP sang DA_DUYET');
-  }
-  if (rows.some((row) => row.maNV === nguoiDuyetMaNV)) {
-    throw new AppError(409, 'Không thể tự duyệt bảng lương của chính mình; cần người duyệt chéo');
   }
 };
 
@@ -474,6 +470,7 @@ export const getMyPayslip = async (userId: string, kiLuong: string): Promise<Pay
         maNV: userId,
         kiLuong: normalizedKiLuong,
       },
+      trangThai: { in: ['DA_DUYET', 'DA_CHI_TRA'] },
     },
     include: {
       nhanVien: {
@@ -526,6 +523,69 @@ export const normalizeKiLuong = (periodKey: string): { kiLuong: string; thang: n
   const nam = Number(match[1]);
   const thang = Number(match[2]);
   return { kiLuong: `${nam}-${match[2]}`, thang, nam };
+};
+
+export const getMyPayrollPeriods = async (maNV: string) => {
+  const periods = await prisma.kiCong.findMany({
+    orderBy: [{ nam: 'desc' }, { thang: 'desc' }],
+    select: {
+      maKiCong: true,
+      thang: true,
+      nam: true,
+      trangThai: true,
+      luongs: {
+        where: { maNV },
+        select: { trangThai: true },
+      },
+    },
+  });
+
+  return periods.map((period) => {
+    const payrollStatuses = period.luongs.map((row) => row.trangThai);
+    const payrollStatus = payrollStatuses.includes('DA_CHI_TRA') || payrollStatuses.includes('DA_DUYET')
+      ? 'published'
+      : payrollStatuses.length > 0
+        ? 'pending_approval'
+        : 'uncalculated';
+
+    return {
+      key: period.maKiCong,
+      label: `Tháng ${period.thang}/${period.nam}`,
+      attendanceStatus: period.trangThai,
+      payrollStatus,
+    };
+  });
+};
+
+export const getPayrollPeriods = async () => {
+  const periods = await prisma.kiCong.findMany({
+    orderBy: [{ nam: 'desc' }, { thang: 'desc' }],
+    select: {
+      maKiCong: true,
+      thang: true,
+      nam: true,
+      trangThai: true,
+      luongs: { select: { trangThai: true } },
+    },
+  });
+
+  return periods.map((period) => {
+    const payrollStatuses = period.luongs.map((row) => row.trangThai);
+    const payrollStatus = payrollStatuses.includes('DA_CHI_TRA')
+      ? 'published'
+      : payrollStatuses.includes('DA_DUYET')
+        ? 'locked'
+        : payrollStatuses.length > 0
+          ? 'pending_approval'
+          : 'uncalculated';
+
+    return {
+      key: period.maKiCong,
+      label: `Tháng ${period.thang}/${period.nam}`,
+      attendanceStatus: period.trangThai,
+      payrollStatus,
+    };
+  });
 };
 
 export const getPayrollPeriod = async (
@@ -634,7 +694,8 @@ export const publishPayrollPeriod = async (periodKey: string, nguoiDuyetMaNV: st
     if (rows.length === 0) {
       throw new AppError(400, 'Chưa có dữ liệu tính lương để công bố.');
     }
-    assertPublishablePayrollStatuses(rows, nguoiDuyetMaNV);
+    // ACCOUNTANT được phát hành toàn bộ kỳ lương, kể cả khi có bản ghi lương của chính mình.
+    assertPublishablePayrollStatuses(rows);
     const result = await tx.luong.updateMany({
       where: { kiLuong, trangThai: 'NHAP' },
       data: {

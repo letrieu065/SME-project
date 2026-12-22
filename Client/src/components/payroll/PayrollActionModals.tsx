@@ -28,6 +28,7 @@ export function PayrollActionModal({
   onConfirmAction,
 }: PayrollActionModalProps) {
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string>('');
 
   if (!action) return null;
 
@@ -37,9 +38,14 @@ export function PayrollActionModal({
       return;
     }
     setIsLoading(true);
+    setErrorMessage('');
     try {
       await onConfirmAction(action);
       onClose();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Không thể thực hiện thao tác. Vui lòng thử lại.',
+      );
     } finally {
       setIsLoading(false);
     }
@@ -149,6 +155,11 @@ export function PayrollActionModal({
           {cfg.icon}
           <p>{cfg.message}</p>
         </div>
+        {errorMessage ? (
+          <div role="alert" className="mt-3 rounded-[10px] bg-[#fef2f2] px-4 py-3 text-[13px] text-[#b91c1c]">
+            {errorMessage}
+          </div>
+        ) : null}
       </div>
     </Modal>
   );

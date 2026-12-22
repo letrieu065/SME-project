@@ -38,7 +38,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.publishPayrollPeriod = exports.getPayrollPeriod = exports.getMyPayslip = exports.calculatePayroll = exports.freezeAttendancePeriod = exports.auditAttendancePreview = void 0;
+exports.publishPayrollPeriod = exports.getPayrollPeriods = exports.getPayrollPeriod = exports.getMyPayrollPeriods = exports.getMyPayslip = exports.calculatePayroll = exports.freezeAttendancePeriod = exports.auditAttendancePreview = void 0;
 const payrollService = __importStar(require("./payroll.service"));
 const payroll_validation_1 = require("./payroll.validation");
 const response_util_1 = require("../../utils/response.util");
@@ -99,6 +99,16 @@ const getMyPayslip = async (req, res, next) => {
     }
 };
 exports.getMyPayslip = getMyPayslip;
+const getMyPayrollPeriods = async (req, res, next) => {
+    try {
+        const result = await payrollService.getMyPayrollPeriods(req.user.sub);
+        (0, response_util_1.sendSuccess)(res, 200, 'Lấy danh sách kỳ phiếu lương thành công', result);
+    }
+    catch (error) {
+        next(error);
+    }
+};
+exports.getMyPayrollPeriods = getMyPayrollPeriods;
 const getPayrollPeriod = async (req, res, next) => {
     try {
         const periodKey = String(req.params.periodKey || '');
@@ -112,6 +122,16 @@ const getPayrollPeriod = async (req, res, next) => {
     }
 };
 exports.getPayrollPeriod = getPayrollPeriod;
+const getPayrollPeriods = async (req, res, next) => {
+    try {
+        const result = await payrollService.getPayrollPeriods();
+        (0, response_util_1.sendSuccess)(res, 200, 'Lấy danh sách kỳ lương thành công', result);
+    }
+    catch (error) {
+        next(error);
+    }
+};
+exports.getPayrollPeriods = getPayrollPeriods;
 const publishPayrollPeriod = async (req, res, next) => {
     try {
         const periodKey = String(req.params.periodKey || '');

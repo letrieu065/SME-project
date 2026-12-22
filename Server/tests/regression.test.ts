@@ -83,11 +83,10 @@ describe('BUG-002 - liên kết chấm công trong đơn giải trình', () => {
 });
 
 describe('BUG-003 - state machine publish payroll', () => {
-  it('allows only NHAP and rejects published or self-approved rows', () => {
-    assert.doesNotThrow(() => assertPublishablePayrollStatuses([{ maNV: 'NV001', trangThai: 'NHAP' }, { maNV: 'NV002', trangThai: 'NHAP' }], 'NV010'));
-    assert.throws(() => assertPublishablePayrollStatuses([{ maNV: 'NV001', trangThai: 'DA_CHI_TRA' }], 'NV010'), (error: { statusCode?: number }) => error.statusCode === 409);
-    assert.throws(() => assertPublishablePayrollStatuses([{ maNV: 'NV001', trangThai: 'DA_DUYET' }], 'NV010'), (error: { statusCode?: number }) => error.statusCode === 409);
-    assert.throws(() => assertPublishablePayrollStatuses([{ maNV: 'NV001', trangThai: 'NHAP' }], 'NV001'), (error: { statusCode?: number }) => error.statusCode === 409);
+  it('allows NHAP including the accountant own row and rejects published rows', () => {
+    assert.doesNotThrow(() => assertPublishablePayrollStatuses([{ maNV: 'NV001', trangThai: 'NHAP' }, { maNV: 'NV002', trangThai: 'NHAP' }]));
+    assert.throws(() => assertPublishablePayrollStatuses([{ maNV: 'NV001', trangThai: 'DA_CHI_TRA' }]), (error: { statusCode?: number }) => error.statusCode === 409);
+    assert.throws(() => assertPublishablePayrollStatuses([{ maNV: 'NV001', trangThai: 'DA_DUYET' }]), (error: { statusCode?: number }) => error.statusCode === 409);
   });
 
   it('accepts only YYYY-MM period keys', () => {

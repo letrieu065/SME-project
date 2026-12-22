@@ -14,7 +14,7 @@ exports.Role = {
     EMPLOYEE: 'EMPLOYEE',
     MANAGER: 'MANAGER',
     HR: 'HR',
-    DIRECTOR: 'DIRECTOR',
+    ACCOUNTANT: 'ACCOUNTANT',
     ADMIN: 'ADMIN'
 };
 exports.Gender = {

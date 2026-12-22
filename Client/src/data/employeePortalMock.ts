@@ -188,6 +188,24 @@ export const MOCK_PERSONAL_PROFILE: PersonalEmployeeProfile = {
 };
 
 export const MOCK_PERSONAL_PAYSLIPS: Record<string, PersonalPayslipItem> = {
+  '2026-10': {
+    periodKey: '2026-10',
+    monthLabel: 'Tháng 10/2026',
+    isPublished: false,
+    employeeName: 'User 1',
+    employeeCode: 'NV001',
+    department: 'Nhân sự',
+    workDaysLabel: '0 / 21',
+    baseSalary: 0,
+    allowance: 0,
+    overtimePay: 0,
+    bonusIncome: 0,
+    grossIncome: 0,
+    insurance: 0,
+    tax: 0,
+    advanceDeduction: 0,
+    netSalary: 0,
+  },
   '2026-11': {
     periodKey: '2026-11',
     monthLabel: 'Tháng 11/2026',
