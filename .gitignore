@@ -1,6 +1,0 @@
-/docs
-/Client/node_modules
-/Server/node_modules
-/Server/dist
-/Server/.env
-/Server/.env.example
